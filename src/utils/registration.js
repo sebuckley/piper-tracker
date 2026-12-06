@@ -5,7 +5,57 @@ import {
 } from "firebase/auth";
 import { getFirestore, connectFirestoreEmulator, collection, doc, runTransaction } from "firebase/firestore";
 import { auth, useFirebaseEmulators } from "../hooks/firebaseConfig";
-import { DEFAULT_CURRENCY } from "./currency";
+import { writeNewFamily } from "./registrationRecords";
+import { API_BASE } from "../config/api";
+import { publicWorkerFetch, workerFetch } from "./workerFetch";
+
+async function workerRegistration(path, input, isPublic = false) {
+  const options = { method: "POST", headers: { "Content-Type": "application/json" } };
+  if (input) options.body = JSON.stringify(input);
+  let response;
+  let data;
+  try {
+    response = await (isPublic ? publicWorkerFetch : workerFetch)(`${API_BASE}${path}`, options);
+    data = await response.json();
+  } catch (error) {
+    if (isPublic) {
+      throw new Error("The registration result could not be confirmed. Contact the person who invited you before retrying.", { cause: error });
+    }
+    throw error;
+  }
+  if (!response.ok) {
+    throw new Error(typeof data?.error === "string" ? data.error : "The service could not complete the request.");
+  }
+  return data;
+}
+
+export async function registerInvitedFamily(input) {
+  if (import.meta.env.VITE_INVITED_REGISTRATION_ENABLED !== "true") {
+    throw new Error("Invited registration is not available yet.");
+  }
+  const data = await workerRegistration("/api/registration/register", input, true);
+  if (data?.registered !== true) {
+    throw new Error("The registration result could not be confirmed. Contact the person who invited you before retrying.");
+  }
+}
+
+export async function createRegistrationInvitation() {
+  const data = await workerRegistration("/api/registration/invitations");
+  if (!data || typeof data.key !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(data.key) ||
+      !Number.isSafeInteger(data.expiresAt)) {
+    throw new Error("The invitation service returned an invalid response.");
+  }
+  return data;
+}
+
+export async function reserveChildTracker() {
+  const data = await workerRegistration("/api/registration/tracker-reservations");
+  if (!data || !/^[0-9a-f-]{36}$/.test(data.childId) ||
+      typeof data.familyGroupId !== "string" || !data.familyGroupId) {
+    throw new Error("The tracker service returned an invalid reservation.");
+  }
+  return data;
+}
 
 export async function registerLocalFamily({ firstName, lastName, familyName, email, password }) {
   if (!useFirebaseEmulators) {
@@ -36,19 +86,11 @@ export async function registerLocalFamily({ firstName, lastName, familyName, ema
     const user = credential.user;
     const userRef = doc(registrationDb, "users", user.uid);
     const groupRef = doc(collection(registrationDb, "familyGroups"));
-    const fullName = `${firstName} ${lastName}`.trim();
-    const member = { uid: user.uid, email: user.email, role: "owner", name: fullName, avatarUrl: null };
     const encryptionKey = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
-    await runTransaction(registrationDb, async transaction => {
-      const existing = await transaction.get(userRef);
-      if (existing.exists()) throw new Error("This account is already registered. Sign in instead.");
-      transaction.set(groupRef, { name: familyName, members: [member], encryptionKey });
-      transaction.set(userRef, {
-        uid: user.uid, email: user.email, firstName, lastName, name: fullName,
-        avatarUrl: "", createdAt: Date.now(), currency: DEFAULT_CURRENCY,
-        role: "owner", familyGroupId: groupRef.id
-      });
-    });
+    const createdAt = Date.now();
+    await runTransaction(registrationDb, transaction => writeNewFamily(transaction, {
+      userRef, groupRef, user, firstName, lastName, familyName, encryptionKey, createdAt
+    }));
   } finally {
     try {
       await signOut(registrationAuth);

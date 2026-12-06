@@ -132,3 +132,144 @@ code {
     transform: rotate(360deg);
   }
 }
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.calendar-day {
+  background: #fff;
+  border: 1px solid #e7e7e7;
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 280px;
+}
+
+.calendar-day-header {
+  text-align: center;
+  padding: 12px;
+  background: #faf5ff;
+  color: #b300ff;
+  font-weight: 700;
+  border-bottom: 1px solid #ececec;
+}
+
+.calendar-empty {
+  padding: 16px;
+  color: #999;
+  font-size: 0.85rem;
+}
+
+.calendar-event {
+  margin: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.calendar-time {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.calendar-title {
+  color: #1f2a44;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.calendar-club {
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.calendar-categories {
+  margin-top: 4px;
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
+
+.calendar-sidebar {
+  background: white;
+  border: 1px solid #e7e7e7;
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.calendar-sidebar h4 {
+  color: #1f2a44;
+  margin-bottom: 16px;
+  font-weight: 700;
+}
+
+.calendar-upcoming-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.calendar-upcoming-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-top: 6px;
+}
+
+.calendar-upcoming-card strong {
+  color: #1f2a44;
+  display: block;
+}
+
+.calendar-upcoming-card div {
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.calendar-upcoming-card small {
+  color: #94a3b8;
+}
+
+.piper-tag {
+  display: inline-flex;
+  align-items: center;
+
+  padding: 6px 12px;
+
+  border-radius: 999px;
+
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  border: 1px solid #e9d5ff;
+  background: #f3e8ff;
+  color: #b300ff;
+}
+
+.piper-tag.selected {
+  background: #b300ff;
+  border-color: #b300ff;
+  color: white;
+}
+
+@media (max-width: 1200px) {
+  .calendar-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 992px) {
+  .calendar-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .calendar-grid {
+    grid-template-columns: 1fr;
+  }
+}

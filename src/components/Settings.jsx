@@ -1,7 +1,14 @@
 import { Link } from "react-router-dom";
+import { useAppStore } from "../store/useAppStore";
 
 export default function Settings() {
+  const user = useAppStore(s => s.user);
+  const adminProfile = useAppStore(s => s.adminProfile);
+  const isSuperAdmin = user && adminProfile?.uid === user.uid && adminProfile.isSuperAdmin;
+  return <SettingsView isSuperAdmin={isSuperAdmin} />;
+}
 
+export function SettingsView({ isSuperAdmin }) {
   return (
     <div className="container" style={{ maxWidth: "1200px" }}>
 
@@ -175,8 +182,17 @@ export default function Settings() {
             </p>
           </div>
 
+          {isSuperAdmin && (
+            <div>
+              <Link to="/settings/tester-invitations" style={{ color: "#b300ff", fontWeight: 600, fontSize: "18px" }}>
+                Tester invitations
+              </Link>
+              <p className="text-muted mt-1 mb-0">Generate a private, single-use invitation key.</p>
+            </div>
+          )}
+
           {/* Developer Settings */}
-          {process.env.NODE_ENV === "development" && (
+          {import.meta.env.DEV && (
             <div>
               <Link
                 to="/settings/admin"

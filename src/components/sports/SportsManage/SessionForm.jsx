@@ -12,6 +12,7 @@ export default function SessionForm({ sport, editingSession, close }) {
   const [day, setDay] = useState(editingSession?.day || "");
   const [hour, setHour] = useState(editingSession ? editingSession.time.split(":")[0] : "");
   const [minute, setMinute] = useState(editingSession ? editingSession.time.split(":")[1] : "");
+  const [duration, setDuration] = useState(editingSession?.duration || 60);
   const [categories, setCategories] = useState(editingSession?.categories || []);
   const [clubId, setClubId] = useState(editingSession?.clubId || "");
   const [status, setStatus] = useState(editingSession?.status || "live");
@@ -31,6 +32,7 @@ export default function SessionForm({ sport, editingSession, close }) {
     const payload = {
       day,
       time,
+      duration,
       categories,
       clubId,
       status,
@@ -44,6 +46,7 @@ export default function SessionForm({ sport, editingSession, close }) {
         sport.id,
         day,
         time,
+        duration,
         categories,
         clubId,
         status,
@@ -80,31 +83,60 @@ export default function SessionForm({ sport, editingSession, close }) {
         ))}
       </select>
 
-      {/* Hour */}
-      <select
-        className="form-control mb-3"
-        value={hour}
-        onChange={e => setHour(e.target.value)}
-        style={{ borderRadius: "12px" }}
-      >
-        <option value="">Hour</option>
-        {HOURS.map(h => (
-          <option key={h} value={h}>{h}</option>
-        ))}
-      </select>
+<div className="row mb-3">
+  <div className="col-md-4">
+    <select
+      className="form-control"
+      value={hour}
+      onChange={e => setHour(e.target.value)}
+      style={{ borderRadius: "12px" }}
+    >
+      <option value="">Hour</option>
 
-      {/* Minute */}
-      <select
-        className="form-control mb-3"
-        value={minute}
-        onChange={e => setMinute(e.target.value)}
-        style={{ borderRadius: "12px" }}
-      >
-        <option value="">Minute</option>
-        {MINUTES.map(m => (
-          <option key={m} value={m}>{m}</option>
-        ))}
-      </select>
+      {HOURS.map(h => (
+        <option key={h} value={h}>
+          {h}
+        </option>
+      ))}
+    </select>
+  </div>
+
+  <div className="col-md-4">
+    <select
+      className="form-control"
+      value={minute}
+      onChange={e => setMinute(e.target.value)}
+      style={{ borderRadius: "12px" }}
+    >
+      <option value="">Minute</option>
+
+      {MINUTES.map(m => (
+        <option key={m} value={m}>
+          {m}
+        </option>
+      ))}
+    </select>
+  </div>
+
+  <div className="col-md-4">
+    <select
+      className="form-control"
+      value={duration}
+      onChange={e =>
+        setDuration(Number(e.target.value))
+      }
+      style={{ borderRadius: "12px" }}
+    >
+      <option value={30}>30m</option>
+      <option value={45}>45m</option>
+      <option value={60}>1h</option>
+      <option value={90}>1h 30m</option>
+      <option value={120}>2h</option>
+      <option value={180}>3h</option>
+    </select>
+  </div>
+</div>
+
 
       {/* Future toggle */}
       <select
@@ -167,8 +199,12 @@ export default function SessionForm({ sport, editingSession, close }) {
       </label>
 
       <div className="mb-3 d-flex flex-wrap gap-2">
+        {console.log(sport.categories)}
         {sport.categories.map(cat => {
-          const active = categories.includes(cat.id);
+          const active =
+            Array.isArray(categories)
+              ? categories.includes(cat.id)
+              : !!categories?.[cat.id];
           return (
             <div
               key={cat.id}

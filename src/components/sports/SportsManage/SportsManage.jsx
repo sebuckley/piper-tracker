@@ -13,6 +13,7 @@ export default function SportsManage() {
   const sports = useAppStore(s => s.sportsClasses);
   const sport = sports.find(s => s.templateId === id);
 
+  console.log(sport);
 
   if (!sport) {
     return <div className="container mt-4">Sport not found.</div>;

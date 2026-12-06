@@ -1,3 +1,4 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
@@ -34,7 +35,7 @@ export default function RewardsSettings() {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`${API_BASE}/api/rewards?q=${encodeURIComponent(trimmed)}`);
+        const res = await workerFetch(`${API_BASE}/api/rewards?q=${encodeURIComponent(trimmed)}`);
         if (!res.ok) throw new Error("search failed");
         const data = await res.json();
         if (!cancelled) {

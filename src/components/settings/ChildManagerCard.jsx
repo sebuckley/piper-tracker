@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ChildAvatar from "../ChildAvatar";
 import { useAppStore } from "@/store/useAppStore";
+import { getLocalAuthority } from "@/services/getLocalAuthority";
 
 export default function ChildManagerCard({ child }) {
   const activeChild = useAppStore(s => s.activeChild);
@@ -29,6 +30,17 @@ export default function ChildManagerCard({ child }) {
   const [editDob, setEditDob] = useState(child.dob || "");
   const [editGender, setEditGender] = useState(child.gender || "");
   const [editSport, setEditSport] = useState(child.preferredSport || "");
+  const [editSchoolAuthority, setEditSchoolAuthority ] = useState(
+    child.schoolAuthority || ""
+  );
+
+  const [editSchool, setEditSchool] = useState(
+    child.school || ""
+  );
+
+  const [editSchoolPostCode, setEditSchoolPostCode] = useState(
+    child.schoolPostCode || ""
+  );
 
   const calculateAge = dob => {
     if (!dob) return child.age || 0;
@@ -50,7 +62,11 @@ export default function ChildManagerCard({ child }) {
       dob: editDob,
       gender: editGender,
       age: calculateAge(editDob),
-      preferredSport: editSport.trim()
+      preferredSport: editSport.trim(),
+      schoolAuthority: editSchoolAuthority.trim(),
+      school: editSchool.trim(),
+      schoolPostCode: editSchoolPostCode.trim(),
+      relationships: {}
     });
     setIsEditing(false);
   };
@@ -85,12 +101,15 @@ export default function ChildManagerCard({ child }) {
             </span>
           )}
 
-          <div className="text-muted small mt-2">
-            Preferred: {child.preferredName || fullName} <br />
-            Gender: {child.gender || "Not set"} <br />
-            Age: {child.age} <br />
-            Sport: {child.preferredSport || "None"}
-          </div>
+        <div className="text-muted small mt-2">
+          Preferred: {child.preferredName || fullName} <br />
+          Gender: {child.gender || "Not set"} <br />
+          Age: {child.age} <br />
+          Sport: {child.preferredSport || "None"} <br />
+          School Local Authority: {child.schoolAuthority || "Not set"} <br />
+          School: {child.school || "Not set"} <br />
+          School Post Code: {child.schoolPostCode || "Not set"}
+        </div>
         </div>
 
         {/* ⭐ ACTION BUTTONS */}
@@ -265,6 +284,7 @@ export default function ChildManagerCard({ child }) {
             </div>
           </div>
 
+          <label style={{ fontWeight: 600, textAlign: "left" }}>Preferred Name</label>
           <input
             className="form-control mb-3"
             style={{ borderRadius: "12px" }}
@@ -273,6 +293,7 @@ export default function ChildManagerCard({ child }) {
             onChange={e => setEditPreferredName(e.target.value)}
           />
 
+          <label style={{ fontWeight: 600, textAlign: "left" }}>Gender</label>
           <select
             className="form-select mb-3"
             style={{ borderRadius: "12px" }}
@@ -286,6 +307,7 @@ export default function ChildManagerCard({ child }) {
             <option value="Prefer not to say">Prefer not to say</option>
           </select>
 
+          <label style={{ fontWeight: 600, textAlign: "left" }}>Date of Birth</label>
           <input
             className="form-control mb-3"
             style={{ borderRadius: "12px" }}
@@ -294,6 +316,74 @@ export default function ChildManagerCard({ child }) {
             onChange={e => setEditDob(e.target.value)}
           />
 
+          <label style={{ fontWeight: 600, textAlign: "left" }}>School Local Authority</label>
+          <input
+            className="form-control mb-3"
+            style={{ borderRadius: "12px" }}
+            placeholder="School Local Authority"
+            list={`town-list-${child.id}`}
+            value={editSchoolAuthority}
+            onChange={(e) =>
+              setEditSchoolAuthority(e.target.value)
+            }
+          />
+
+          <datalist id={`town-list-${child.id}`}>
+            <option value="Doncaster" />
+            <option value="Rotherham" />
+            <option value="Sheffield" />
+            <option value="Barnsley" />
+            <option value="Leeds" />
+            <option value="Wakefield" />
+            <option value="York" />
+            <option value="Hull" />
+            <option value="Lincoln" />
+            <option value="Scunthorpe" />
+            <option value="Bawtry" />
+            <option value="Mexborough" />
+            <option value="Conisbrough" />
+            <option value="Thorne" />
+            <option value="Goole" />
+            <option value="Worksop" />
+            <option value="Retford" />
+          </datalist>
+
+          <label style={{ fontWeight: 600, textAlign: "left" }}>School</label>
+          <input
+            className="form-control mb-3"
+            style={{ borderRadius: "12px" }}
+            placeholder="School"
+            value={editSchool}
+            onChange={(e) =>
+              setEditSchool(e.target.value)
+            }
+          />
+          <label style={{ fontWeight: 600, textAlign: "left" }}>School Postcode</label>
+
+          <input
+            className="form-control mb-3"
+            placeholder="Postcode"
+            value={editSchoolPostCode}
+            onChange={(e) =>
+              setEditSchoolPostCode(
+                e.target.value.toUpperCase()
+              )
+            }
+            onBlur={async () => {
+              const authority =
+                await getLocalAuthority(
+                  editSchoolPostCode
+                );
+
+              if (authority) {
+                setEditSchoolAuthority(
+                  authority
+                );
+              }
+            }}
+          />
+
+          <label style={{ fontWeight: 600, textAlign: "left" }}>Preferred Sport</label>
           <input
             className="form-control mb-3"
             style={{ borderRadius: "12px" }}

@@ -1,4 +1,3 @@
-import React from "react";
 import { useAppStore } from "../store/useAppStore";
 
 export default function Avatar({ size = 48 }) {
@@ -16,8 +15,6 @@ export default function Avatar({ size = 48 }) {
     .slice(0, 2)
     .join("");
 
-  const hasImage = Boolean(userProfile.avatarUrl);
-
   return (
     <div
       style={{
@@ -29,31 +26,19 @@ export default function Avatar({ size = 48 }) {
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: hasImage ? "transparent" : "#FF5CA8",
+        backgroundColor: "#FF5CA8",
         margin: "0 auto"
       }}
     >
-      {hasImage ? (
-        <img
-          src={profile.avatarUrl}
-          alt={fullName}
-          style={{
-            width: "100%",
-            height: "100%",
-            objectFit: "cover"
-          }}
-        />
-      ) : (
-        <span
-          style={{
-            fontWeight: "700",
-            color: "#ffffff",
-            fontSize: size * 0.4
-          }}
-        >
-          {initials}
-        </span>
-      )}
+      <span
+        style={{
+          fontWeight: "700",
+          color: "#ffffff",
+          fontSize: size * 0.4
+        }}
+      >
+        {initials}
+      </span>
     </div>
   );
 }

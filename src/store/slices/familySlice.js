@@ -12,13 +12,7 @@ import {
   deleteDoc
 } from "firebase/firestore";
 
-import { nanoid } from "nanoid";
 import { db } from "../../hooks/firebaseConfig";
-
-async function generateEncryptionKey() {
-  const key = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...key));
-}
 
 export const createFamilySlice = (set, get) => ({
 
@@ -61,7 +55,8 @@ export const createFamilySlice = (set, get) => ({
 
     const userRef = doc(db, "users", uid);
     const userSnap = await getDoc(userRef);
-    const userData = userSnap.exists() ? userSnap.data() : {};
+    if (!userSnap.exists()) throw new Error("User profile is missing. Contact an administrator.");
+    const userData = userSnap.data();
 
     const userEmail = userData.email || "";
     const userRole = userData.role || "owner";
@@ -70,37 +65,7 @@ export const createFamilySlice = (set, get) => ({
     // -------------------------------------------------------
     // CREATE NEW FAMILY GROUP
     // -------------------------------------------------------
-    if (!familyGroupId) {
-      const newGroupRef = doc(collection(db, "familyGroups"));
-
-      const ownerMember = {
-        uid,
-        email: userEmail,
-        role: "owner",
-        name: userData.name || userEmail.split("@")[0],
-        avatarUrl: userData.avatarUrl || null
-      };
-
-      const encryptionKey = await generateEncryptionKey();
-
-      await setDoc(newGroupRef, {
-        members: [ownerMember],
-        encryptionKey
-      });
-
-      await updateDoc(userRef, {
-        familyGroupId: newGroupRef.id,
-        role: "owner"
-      });
-
-      set({
-        familyGroupId: newGroupRef.id,
-        familyMembers: [ownerMember],
-        encryptionKey
-      });
-
-      return;
-    }
+    if (!familyGroupId) throw new Error("Family assignment is missing. Contact an administrator.");
 
     // -------------------------------------------------------
     // LOAD EXISTING FAMILY GROUP
@@ -108,41 +73,13 @@ export const createFamilySlice = (set, get) => ({
     const groupRef = doc(db, "familyGroups", familyGroupId);
     const groupSnap = await getDoc(groupRef);
 
-    if (!groupSnap.exists()) {
-      console.warn("Family group missing, recreating:", familyGroupId);
-
-      const ownerMember = {
-        uid,
-        email: userEmail,
-        role: userRole,
-        name: userData.name || userEmail.split("@")[0],
-        avatarUrl: userData.avatarUrl || null
-      };
-
-      const encryptionKey = await generateEncryptionKey();
-
-      await setDoc(groupRef, {
-        members: [ownerMember],
-        encryptionKey
-      });
-
-      set({
-        familyGroupId,
-        familyMembers: [ownerMember],
-        encryptionKey
-      });
-
-      return;
-    }
+    if (!groupSnap.exists()) throw new Error("Family group is missing. Contact an administrator.");
 
     const groupData = groupSnap.data();
 
     // Ensure encryptionKey exists
-    let encryptionKey = groupData.encryptionKey;
-    if (!encryptionKey) {
-      encryptionKey = await generateEncryptionKey();
-      await updateDoc(groupRef, { encryptionKey });
-    }
+    const encryptionKey = groupData.encryptionKey;
+    if (!encryptionKey) throw new Error("Family encryption key is missing. Contact an administrator.");
 
     // -------------------------------------------------------
     // ENRICH MEMBERS
@@ -151,9 +88,7 @@ export const createFamilySlice = (set, get) => ({
     const enrichedMembers = [];
 
     for (const m of rawMembers) {
-      const memberRef = doc(db, "users", m.uid);
-      const memberSnap = await getDoc(memberRef);
-      const profile = memberSnap.exists() ? memberSnap.data() : {};
+      const profile = m.uid === uid ? userData : {};
 
       enrichedMembers.push({
         uid: m.uid,
@@ -174,7 +109,6 @@ export const createFamilySlice = (set, get) => ({
         avatarUrl: userData.avatarUrl || null
       });
 
-      await updateDoc(groupRef, { members: enrichedMembers });
     }
 
     set({

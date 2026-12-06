@@ -1,3 +1,4 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
@@ -12,12 +13,14 @@ export default function DevSettings() {
   const [storage, setStorage] = useState(null);
   const [storageLoading, setStorageLoading] = useState(false);
   const [storageError, setStorageError] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
 
   const loadStorage = async () => {
     setStorageLoading(true);
     setStorageError("");
     try {
-      const res = await fetch(`${API_BASE}/api/admin/storage`);
+      const res = await workerFetch(`${API_BASE}/api/admin/storage`);
       if (!res.ok) throw new Error("Request failed");
       setStorage(await res.json());
     } catch {
@@ -202,6 +205,7 @@ export default function DevSettings() {
             These tools are only available in development mode.  
             They allow you to quickly reset specific parts of the app state.
           </p>
+          {resetError && <div className="alert alert-danger" role="alert">{resetError}</div>}
 
           {/* ⭐ Buttons Grid */}
           <div className="row">
@@ -217,9 +221,19 @@ export default function DevSettings() {
                   padding: "10px 16px",
                   fontWeight: 600
                 }}
-                onClick={() => {
+                disabled={resetBusy}
+                onClick={async () => {
                   if (window.confirm("Reset ALL data? Local + KV will be wiped.")) {
-                    resetAllDev();
+                    setResetBusy(true);
+                    setResetError("");
+                    try {
+                      await resetAllDev();
+                    } catch (error) {
+                      console.error("[Dev reset] Reset failed", error);
+                      setResetError("Reset did not complete. Some data may already have been deleted; check the tracker service and your permissions.");
+                    } finally {
+                      setResetBusy(false);
+                    }
                   }
                 }}
               >

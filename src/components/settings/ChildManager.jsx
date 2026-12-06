@@ -1,24 +1,19 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
-import { useAuthStore } from "../../store/authStore";
 import { Link } from "react-router-dom";
 import ChildManagerCard from "./ChildManagerCard";
 
-export default function ChildManager() {
+export default function ChildManager({ onboarding = false, onContinue }) {
   const {
     children,
     activeChild,
     setActiveChild,
     addChild,
-    updateChild,
-    deleteChild,
-    uploadChildAvatar
   } = useAppStore();
 
-  const { familyGroup } = useAuthStore();
-
-  const [editingChild, setEditingChild] = useState(null);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [addError, setAddError] = useState("");
+  const [adding, setAdding] = useState(false);
 
   // ADD FORM STATE
   const [newFirstName, setNewFirstName] = useState("");
@@ -40,50 +35,45 @@ export default function ChildManager() {
     return age;
   };
 
-const startEdit = (childId) => {
-  const child = children.find(c => c.id === childId);
-  if (!child) return;
-
-  setEditingChild(childId);
-  setEditFirstName(child.firstName || "");
-  setEditLastName(child.lastName || "");
-  setEditPreferredName(child.preferredName || "");
-  setEditDob(child.dob || "");
-  setEditGender(child.gender || "");
-  setEditSport(child.preferredSport || "");
-};
-
-
-
-  const handleAddChild = () => {
+  const handleAddChild = async () => {
     if (!newFirstName.trim()) return;
+    if (adding) return;
+    setAddError("");
+    setAdding(true);
+    try {
+      const childId = await addChild({
+        firstName: newFirstName.trim(),
+        lastName: newLastName.trim(),
+        preferredName: newPreferredName.trim(),
+        gender: newGender,
+        dob: newDob,
+        age: calculateAge(newDob),
+        avatarUrl: null,
+        preferredSport: newSport.trim(),
+        relationships: {}
+      });
+      if (onboarding) setActiveChild(childId);
 
-    addChild({
-      firstName: newFirstName,
-      lastName: newLastName,
-      preferredName: newPreferredName,
-      gender: newGender,
-      dob: newDob,
-      age: calculateAge(newDob),
-      avatarUrl: null,
-      preferredSport: newSport.trim(),
-      relationships: {}
-    });
-
-    setShowAddForm(false);
-    setNewFirstName("");
-    setNewLastName("");
-    setNewPreferredName("");
-    setNewDob("");
-    setNewGender("");
-    setNewSport("");
+      setShowAddForm(false);
+      setNewFirstName("");
+      setNewLastName("");
+      setNewPreferredName("");
+      setNewDob("");
+      setNewGender("");
+      setNewSport("");
+    } catch (error) {
+      console.error("[Child setup] Could not add child:", error);
+      setAddError("Could not create the child and tracker. Check that the tracker service and Firebase are available, then try again.");
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
     <div className="container" style={{ maxWidth: "1200px" }}>
 
       {/* ⭐ Breadcrumb */}
-      <div
+      {!onboarding && <div
         className="mb-3"
         style={{ fontSize: "18px", fontWeight: 600, textAlign: "left" }}
       >
@@ -99,7 +89,9 @@ const startEdit = (childId) => {
         </Link>
         <span style={{ color: "#1f2a44", margin: "0 8px" }}>/</span>
         <span style={{ color: "#1f2a44" }}>Children</span>
-      </div>
+      </div>}
+
+      {onboarding && <p className="text-center">Add your children, then choose who to open the tracker for.</p>}
 
       {/* ⭐ Page Title */}
       <h2
@@ -132,6 +124,7 @@ const startEdit = (childId) => {
             fontWeight: 600
           }}
           onClick={() => setShowAddForm(true)}
+          disabled={showAddForm}
         >
           + Add Child
         </button>
@@ -154,6 +147,7 @@ const startEdit = (childId) => {
           >
             Add Child
           </h4>
+          {addError && <div className="alert alert-danger" role="alert">{addError}</div>}
 
           <div className="row">
             <div className="col-md-6 mb-3">
@@ -225,8 +219,9 @@ const startEdit = (childId) => {
                 fontWeight: 600
               }}
               onClick={handleAddChild}
+              disabled={adding || !newFirstName.trim()}
             >
-              Save Child
+              {adding ? "Saving child…" : "Save Child"}
             </button>
 
             <button
@@ -239,6 +234,7 @@ const startEdit = (childId) => {
                 fontWeight: 600
               }}
               onClick={() => setShowAddForm(false)}
+              disabled={adding}
             >
               Cancel
             </button>
@@ -247,15 +243,36 @@ const startEdit = (childId) => {
       )}
 
       {/* ⭐ Child Cards */}
-      {children.map(child => (
-        <ChildManagerCard
-          key={child.id}
-          child={child}
-          startEdit={startEdit}
-          editingChild={editingChild}
-          deleteChild={deleteChild}
-          updateChild={updateChild}
-        />
+      {onboarding ? (
+        <>
+          {children.length > 0 && (
+            <fieldset className="mb-4">
+              <legend className="h5">Choose the active child</legend>
+              {children.map(child => (
+                <label key={child.id} className="d-flex align-items-center gap-2 mb-2">
+                  <input
+                    type="radio"
+                    name="onboarding-active-child"
+                    value={child.id}
+                    checked={activeChild === child.id}
+                    onChange={() => setActiveChild(child.id)}
+                    disabled={adding}
+                  />
+                  {child.preferredName || `${child.firstName} ${child.lastName}`.trim()}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          <button
+            className="btn btn-primary"
+            onClick={onContinue}
+            disabled={!children.some(child => child.id === activeChild) || adding || showAddForm}
+          >
+            Continue to app
+          </button>
+        </>
+      ) : children.map(child => (
+        <ChildManagerCard key={child.id} child={child} />
       ))}
     </div>
   );

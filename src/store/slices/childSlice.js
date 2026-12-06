@@ -1,5 +1,8 @@
-import { collection, getDocs, doc, updateDoc, setDoc } from "firebase/firestore";
+import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc } from "firebase/firestore";
 import { db } from "../../hooks/firebaseConfig";
+import { API_BASE } from "../../config/api";
+import { initializeNewChildTracker } from "../../utils/newChildTracker";
+import { reserveChildTracker } from "../../utils/registration";
 
 export const createChildrenSlice = (set, get) => ({
 
@@ -32,20 +35,47 @@ export const createChildrenSlice = (set, get) => ({
     const children = await get().loadChildrenFromFamilyGroup();
     const current = get().activeChild;
 
-    if (!current && children.length > 0) {
-      const first = children[0].id;
-      set({ activeChild: first });
-      return first;
-    }
-
-    return current;
+    const selected = children.some(child => child.id === current) ? current : children[0]?.id || null;
+    set({ activeChild: selected });
+    return selected;
   },
 
   // ---------------------------------------------------------
   // SET ACTIVE CHILD
   // ---------------------------------------------------------
   setActiveChild: (childId) => {
-    set({ activeChild: childId });
+    if (get().activeChild !== childId) set({ activeChild: childId, loadingData: Boolean(childId) });
+  },
+
+  addChild: async (child) => {
+    const { familyGroupId, encryptionKey, userProfile, deviceId } = get();
+    if (!familyGroupId || !encryptionKey) {
+      throw new Error("The family or its encryption key is unavailable. Sign in again and retry.");
+    }
+    if (get().isViewer()) throw new Error("Only an owner or editor can add a child.");
+    const reservation = await reserveChildTracker();
+    if (reservation.familyGroupId !== familyGroupId ||
+        get().familyGroupId !== familyGroupId || get().userProfile?.uid !== userProfile?.uid) {
+      throw new Error("The signed-in family changed while adding the child. Reload the family to continue.");
+    }
+    const childRef = doc(db, "familyGroups", familyGroupId, "children", reservation.childId);
+    await initializeNewChildTracker({
+      apiBase: API_BASE,
+      childId: childRef.id,
+      familyGroupId,
+      encryptionKey,
+      userId: userProfile?.uid,
+      deviceId
+    });
+    await setDoc(childRef, child);
+    if (get().familyGroupId !== familyGroupId || get().userProfile?.uid !== userProfile?.uid) {
+      throw new Error("The signed-in family changed while adding the child. Reload the family to continue.");
+    }
+    set(state => ({
+      children: [...state.children, { ...child, id: childRef.id }],
+      ...(!state.activeChild ? { activeChild: childRef.id, loadingData: true } : {})
+    }));
+    return childRef.id;
   },
 
   // ---------------------------------------------------------
@@ -92,7 +122,7 @@ export const createChildrenSlice = (set, get) => ({
     if (!familyGroupId) return;
 
     const childRef = doc(db, "familyGroups", familyGroupId, "children", childId);
-    await setDoc(childRef, null); // or deleteDoc(childRef)
+    await deleteDoc(childRef);
 
     // Update local state
     set(state => ({

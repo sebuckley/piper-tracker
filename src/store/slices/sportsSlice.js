@@ -1,3 +1,4 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { nanoid } from "nanoid";
 import { API_BASE } from "../../config/api";
 
@@ -223,7 +224,7 @@ function submitRoutineForApproval(get, sport, category, routine) {
     templateId: sk.templateId ?? sk.id
   }));
 
-  fetch(`${API_BASE}/api/submit/routine`, {
+  workerFetch(`${API_BASE}/api/submit/routine`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -347,7 +348,7 @@ const createRawSportsSlice = (set, get) => ({
   },
 
   loadDefaultSports: async () => {
-    const res = await fetch(`${API_BASE}/api/templates`);
+    const res = await workerFetch(`${API_BASE}/api/templates`);
     if (!res.ok) {
       const error = new Error("Could not load sport templates");
       error.code = `http/${res.status}`;
@@ -535,7 +536,7 @@ addCustomSport(sportObject) {
   get()._persist();
 
   // ⭐ Submit full sport object for approval
-  fetch(`${API_BASE}/api/submit/sport`, {
+  workerFetch(`${API_BASE}/api/submit/sport`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -545,10 +546,14 @@ addCustomSport(sportObject) {
       submittedDeviceId: get().deviceId ?? null
     })
   })
-    .then(res => res.json())
+    .then(res => {
+      if (!res.ok) throw new Error(`Sport submission failed (HTTP ${res.status}).`);
+      return res.json();
+    })
     .then(data => {
       console.log("Custom sport submitted for approval:", data);
-    });
+    })
+    .catch(err => console.error("Sport submit failed:", err));
 },
 
 
@@ -582,24 +587,12 @@ addCustomSport(sportObject) {
   },
 
 deleteTemplate: async (id) => {
-  // 1️⃣ Remove locally
-  const updated = get().defaultSports.filter(t => t.id !== id);
-
-  set({
-    defaultSports: updated,
-    ...get()._auditDelete()
-  });
-
-  // 2️⃣ Delete from backend
-  await fetch(`${API_BASE}/api/templates/${id}`, {
+  const deleted = await workerFetch(`${API_BASE}/api/templates/${id}`, {
     method: "DELETE"
   });
-
-  // 3️⃣ Reload templates from backend
-  const res = get().loadDefaultSports();
-  const fresh = await res.json();
-
-  set({ defaultSports: fresh });
+  if (!deleted.ok) throw new Error(`Template deletion failed (HTTP ${deleted.status}).`);
+  await get().loadDefaultSports();
+  set({ ...get()._auditDelete() });
   get()._persist();
 },
 
@@ -640,7 +633,7 @@ deleteTemplate: async (id) => {
     if (options.fromGlobal) return;
 
     // Submit for approval
-    fetch(`${API_BASE}/api/submit/club`, {
+    workerFetch(`${API_BASE}/api/submit/club`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -650,7 +643,7 @@ deleteTemplate: async (id) => {
         submittedAt: Date.now(),
         submittedDeviceId: get().deviceId ?? null
       })
-    });
+    }).catch(err => console.error("Club submit failed:", err));
   },
 
   deleteClub(sportId, clubId) {
@@ -696,7 +689,7 @@ updateClub(sportId, clubId, updates) {
 
   console.log(club.name);
 
-  fetch(`${API_BASE}/api/submit/club-update`, {
+  workerFetch(`${API_BASE}/api/submit/club-update`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -706,7 +699,7 @@ updateClub(sportId, clubId, updates) {
       submittedAt: Date.now(),
       submittedDeviceId: get().deviceId ?? null
     })
-  });
+  }).catch(err => console.error("Club update submit failed:", err));
 },
 
 
@@ -735,7 +728,7 @@ updateClub(sportId, clubId, updates) {
   /* ---------------------------------------------------------
      CLASS SESSIONS
   --------------------------------------------------------- */
-  addClassSession(sportId, day, time, categories = [], clubId = null, status = "live") {
+  addClassSession(sportId, day, time, duration, categories = [], clubId = null, status = "live", isFuture = false) {
     const childId = get().activeChild;
     if (!childId) return;
 
@@ -743,9 +736,11 @@ updateClub(sportId, clubId, updates) {
       id: nanoid(),
       day,
       time,
+      duration,
       categories,
       clubId,
       status,
+      isFuture,
       ...get()._auditAdd()
     };
 
@@ -851,7 +846,7 @@ addCategory(sportId, name) {
   // Submit for approval (templateId is the stable id across users)
   const sport = get().sportsClasses.find(s => s.id === sportId);
   if (sport) {
-    fetch(`${API_BASE}/api/submit/category`, {
+    workerFetch(`${API_BASE}/api/submit/category`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1172,7 +1167,7 @@ deleteLevel(sportId, levelId) {
     get()._persist();
 
     // Submit for approval
-    fetch(`${API_BASE}/api/submit/skill`, {
+    workerFetch(`${API_BASE}/api/submit/skill`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1305,7 +1300,7 @@ addSkillToRoutineLocal(sportId, categoryId, routineId, skill) {
   get()._persist();
 
   if (createdSkill && !skill.templateId) {
-    fetch(`${API_BASE}/api/submit/skill`, {
+    workerFetch(`${API_BASE}/api/submit/skill`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

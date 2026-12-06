@@ -1,4 +1,6 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { API_BASE } from "../../config/api";
+import { auth } from "../../hooks/firebaseConfig";
 import { normalizeSports, syncSportsWithTemplates } from "./sportsSlice";
 import { POCKET_MONEY_REWARD_ID, pocketMoneyReward } from "../../data/rewardsData";
 import { hashText, isLegacyTrackerState, prepareLegacyMigration } from "../../utils/legacyTrackerMigration";
@@ -11,10 +13,15 @@ import {
 export const createSyncSlice = (set, get) => {
 let loadVersion = 0;
 const activeLoads = new Map();
+const revisions = new Map();
+const saveChains = new Map();
+const pendingSnapshots = new Map();
 return ({
 
   loadingData: true,
   trackerLoadError: null,
+  trackerSaveError: null,
+  trackerPendingSaves: 0,
   loadedTrackerChildId: null,
   trackerStateExtras: {},
 
@@ -27,26 +34,41 @@ return ({
     return Promise.resolve(false);
   }
   const pending = activeLoads.get(childId);
-  if (pending && pending.version === loadVersion) return pending.promise;
+  if (pending && pending.version === loadVersion && pending.user === auth.currentUser &&
+      pending.uid === get().userProfile?.uid && pending.family === get().familyGroupId) return pending.promise;
   const version = ++loadVersion;
+  const loadUser = auth.currentUser;
+  const loadUid = get().userProfile?.uid;
+  const loadFamily = get().familyGroupId;
   const load = (async () => {
-  const current = () => version === loadVersion && get().activeChild === childId;
+  const current = () => version === loadVersion && get().activeChild === childId &&
+    auth.currentUser === loadUser && get().userProfile?.uid === loadUid &&
+    get().familyGroupId === loadFamily;
   const fail = message => {
     console.error(`[Login:KV] ${message}`);
     if (current()) set({ loadingData: false, trackerLoadError: message, loadedTrackerChildId: null });
     return false;
   };
+  const pendingSave = saveChains.get(childId);
+  if (pendingSave) await pendingSave;
+  if (get().trackerSaveError) return false;
+  if (!current()) return false;
   set({ loadingData: true, trackerLoadError: null, loadedTrackerChildId: null });
 
   console.info("[Login:KV] Fetching child state");
   let res, originalText, record;
   try {
-    res = await fetch(`${API_BASE}/api/state/${childId}`);
+    res = await workerFetch(`${API_BASE}/api/state/${childId}`, {}, loadUser);
     if (!res.ok) return fail(`State request failed (HTTP ${res.status}).`);
     originalText = await res.text();
     record = JSON.parse(originalText);
   } catch {
     return fail("Unable to fetch or parse the saved state.");
+  }
+  const d1 = res.headers.get("X-Tracker-Storage") === "d1";
+  let revision = res.headers.get("X-Tracker-Revision");
+  if (d1 && (!revision || !/^"[0-9a-f-]{36}"$/.test(revision))) {
+    return fail("Tracker revision is missing. No data was changed.");
   }
 
   const encryptionKey = get().encryptionKey;
@@ -76,16 +98,22 @@ return ({
         },
         payload
       };
-      const response = await fetch(`${API_BASE}/api/state/${childId}/migrate`, {
+      const response = await workerFetch(`${API_BASE}/api/state/${childId}/migrate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(d1 ? { "If-Match": revision } : {}) },
         body: JSON.stringify({ originalHash: await hashText(originalText), record: migrated })
-      });
+      }, loadUser);
       if (!response.ok) return fail(`Legacy migration failed (HTTP ${response.status}); saved data has not been loaded.`);
+      if (d1) {
+        revision = response.headers.get("X-Tracker-Revision");
+        if (!revision || !/^"[0-9a-f-]{36}"$/.test(revision)) {
+          return fail("Migration result could not be confirmed. Reload before continuing.");
+        }
+      }
       console.info("[Login:KV] Backup created and encrypted state saved; verifying storage");
       let verified = false;
       for (let attempt = 0; attempt < 14; attempt++) {
-        const check = await fetch(`${API_BASE}/api/state/${childId}`);
+        const check = await workerFetch(`${API_BASE}/api/state/${childId}`, {}, loadUser);
         if (!check.ok) return fail(`Migration verification failed (HTTP ${check.status}).`);
         const saved = await check.json();
         if (JSON.stringify(saved.payload) === JSON.stringify(payload)) {
@@ -140,6 +168,7 @@ return ({
   // ⭐ NEW: Load bank accounts
   next.bankAccounts = cloud.bankAccounts ?? {};
 
+  revisions.set(childId, d1 ? revision : null);
   set({ ...next, loadedTrackerChildId: childId });
 
   // Bring sport structure up to date with the latest templates
@@ -167,14 +196,15 @@ return ({
   return true;
   })().catch(() => {
     console.error("[Login:KV] Unexpected error loading child state");
-    if (version === loadVersion && get().activeChild === childId) {
+    if (version === loadVersion && get().activeChild === childId && auth.currentUser === loadUser &&
+        get().userProfile?.uid === loadUid && get().familyGroupId === loadFamily) {
       set({ loadingData: false, trackerLoadError: "Unable to load saved data. Check the console and retry.", loadedTrackerChildId: null });
     }
     return false;
   }).finally(() => {
     if (activeLoads.get(childId)?.promise === load) activeLoads.delete(childId);
   });
-  activeLoads.set(childId, { version, promise: load });
+  activeLoads.set(childId, { version, user: loadUser, uid: loadUid, family: loadFamily, promise: load });
   return load;
 },
 
@@ -182,25 +212,22 @@ return ({
   // ---------------------------------------------------------
   // SAVE TRACKER STATE TO KV (per child)
   // ---------------------------------------------------------
-  async saveToKV(childId) {
-
-    if (!childId) return;
-
+  saveToKV(childId) {
+    if (!childId) return Promise.resolve(false);
     const state = get();
+    if (state.trackerSaveError) return Promise.resolve(false);
     if (state.activeChild !== childId || state.loadedTrackerChildId !== childId) {
       console.error("[Login:KV] Save blocked: child state has not been successfully loaded");
-      return;
+      return Promise.resolve(false);
     }
-    const encryptionKey = state.encryptionKey;
-
-    if (!encryptionKey) return;
-
-    const rawKeyBytes =
-      typeof encryptionKey === "string"
-        ? base64ToBytes(encryptionKey)
-        : encryptionKey;
-
-    const trackerState = {
+    const snapshot = {
+      childId,
+      familyGroupId: state.familyGroupId,
+      uid: state.userProfile?.uid,
+      authUser: auth.currentUser,
+      deviceId: state.deviceId,
+      encryptionKey: state.encryptionKey,
+      data: structuredClone({
       ...state.trackerStateExtras,
       sportsClasses: state.sportsClasses,
       behaviourLogs: state.behaviourLogs,
@@ -213,42 +240,104 @@ return ({
 
       // ⭐ NEW: Persist bank accounts
       bankAccounts: state.bankAccounts
+      })
     };
-
-    let encrypted;
-    try {
-      encrypted = await encryptPayload(trackerState, rawKeyBytes);
-    } catch (err) {
-      console.error("Encryption failed:", err);
-      return;
+    const previousSnapshot = pendingSnapshots.get(childId);
+    if (previousSnapshot && (previousSnapshot.uid !== snapshot.uid ||
+        previousSnapshot.authUser?.uid !== snapshot.authUser?.uid ||
+        previousSnapshot.familyGroupId !== snapshot.familyGroupId)) {
+      console.error("[Tracker] Save blocked: unsaved changes belong to another account");
+      set({ trackerSaveError: { childId, message: "Unsaved changes belong to another account. Sign in as that account to recover them." } });
+      return Promise.resolve(false);
     }
-
-    if (!encrypted) {
-      console.error("Encryption returned null/undefined");
-      return;
-    }
-
-    const meta = {
-      version: 1,
-      updatedAt: new Date().toISOString(),
-      updatedBy: state.userProfile?.uid,
-      familyGroupId: state.familyGroupId,
-      childId,
-      deviceId: state.deviceId,
-      appVersion: "1.0.0"
-    };
-
-    if (get().activeChild !== childId || get().loadedTrackerChildId !== childId) {
-      console.error("[Login:KV] Save blocked: the selected child changed");
-      return;
-    }
-    const response = await fetch(`${API_BASE}/api/state/${childId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ meta, payload: encrypted })
+    pendingSnapshots.set(childId, snapshot);
+    set(current => ({ trackerPendingSaves: current.trackerPendingSaves + 1 }));
+    const previous = saveChains.get(childId) || Promise.resolve();
+    const save = previous.then(async () => {
+      if (get().trackerSaveError) return false;
+      if (!snapshot.encryptionKey || !snapshot.uid || snapshot.authUser?.uid !== snapshot.uid ||
+          get().familyGroupId !== snapshot.familyGroupId ||
+          get().userProfile?.uid !== snapshot.uid) {
+        throw new Error("The account or encryption key changed before saving.");
+      }
+      if (!revisions.has(childId)) throw new Error("The tracker has not been loaded.");
+      const rawKey = typeof snapshot.encryptionKey === "string"
+        ? base64ToBytes(snapshot.encryptionKey) : snapshot.encryptionKey;
+      const payload = await encryptPayload(snapshot.data, rawKey);
+      if (get().familyGroupId !== snapshot.familyGroupId || get().userProfile?.uid !== snapshot.uid) {
+        throw new Error("The account changed before saving.");
+      }
+      const revision = revisions.get(childId);
+      const response = await workerFetch(`${API_BASE}/api/state/${childId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(revision ? { "If-Match": revision } : {}) },
+        body: JSON.stringify({
+          meta: {
+            version: 1, updatedAt: new Date().toISOString(), updatedBy: snapshot.uid,
+            familyGroupId: snapshot.familyGroupId, childId, deviceId: snapshot.deviceId, appVersion: "1.0.0"
+          },
+          payload
+        })
+      }, snapshot.authUser);
+      if (!response.ok) {
+        throw new Error(response.status === 409
+          ? "This tracker was changed elsewhere. Your local changes have not been saved."
+          : `The tracker save could not be confirmed (HTTP ${response.status}).`);
+      }
+      if (revision) {
+        const nextRevision = response.headers.get("X-Tracker-Revision");
+        if (!nextRevision || !/^"[0-9a-f-]{36}"$/.test(nextRevision)) {
+          throw new Error("The tracker save could not be confirmed.");
+        }
+        revisions.set(childId, nextRevision);
+      }
+      if (pendingSnapshots.get(childId) === snapshot) pendingSnapshots.delete(childId);
+      return true;
+    }).catch(error => {
+      console.error("[Tracker] Save failed", error.message);
+      set({ trackerSaveError: { childId, message: error.message } });
+      return false;
+    }).finally(() => {
+      set(current => ({ trackerPendingSaves: Math.max(0, current.trackerPendingSaves - 1) }));
+      if (saveChains.get(childId) === save) saveChains.delete(childId);
     });
-    if (!response.ok) console.error(`[Login:KV] Save failed (HTTP ${response.status})`);
+    saveChains.set(childId, save);
+    return save;
   },
+
+  exportUnsavedTracker: async () => {
+    if (!pendingSnapshots.size) throw new Error("No unsaved tracker snapshot is available.");
+    const records = [];
+    for (const snapshot of pendingSnapshots.values()) {
+      if (!snapshot.uid || !auth.currentUser || auth.currentUser.uid !== snapshot.uid) {
+        throw new Error("Sign in as the account that made the changes to export them.");
+      }
+      if (!snapshot.encryptionKey) throw new Error("A tracker encryption key is unavailable.");
+      const key = typeof snapshot.encryptionKey === "string"
+        ? base64ToBytes(snapshot.encryptionKey) : snapshot.encryptionKey;
+      const payload = await encryptPayload(snapshot.data, key);
+      records.push({
+        meta: { childId: snapshot.childId, familyGroupId: snapshot.familyGroupId, exportedAt: new Date().toISOString() },
+        payload
+      });
+    }
+    return JSON.stringify({ version: 1, records });
+  },
+
+  discardUnsavedTracker: () => {
+    if (get().trackerPendingSaves) throw new Error("Wait for pending saves to finish.");
+    for (const snapshot of pendingSnapshots.values()) {
+      if (!snapshot.uid || !auth.currentUser || auth.currentUser.uid !== snapshot.uid) {
+        throw new Error("Sign in as the account that made the changes to discard them.");
+      }
+    }
+    for (const childId of pendingSnapshots.keys()) {
+      revisions.delete(childId);
+    }
+    pendingSnapshots.clear();
+    set({ trackerSaveError: null });
+  },
+  trackerRevisionFor: childId => revisions.get(childId),
 
   // ---------------------------------------------------------
   // DEV RESET (KV only)
@@ -262,11 +351,16 @@ return ({
     localStorage.removeItem("piper-tracker");
 
     if (childId) {
-      await fetch(`${API_BASE}/api/state/${childId}`, { method: "DELETE" });
+      const revision = revisions.get(childId);
+      const response = await workerFetch(`${API_BASE}/api/state/${childId}`, {
+        method: "DELETE", headers: revision ? { "If-Match": revision } : {}
+      });
+      if (!response.ok) throw new Error(`Could not reset the tracker (HTTP ${response.status}).`);
     }
 
     if (uid) {
-      await fetch(`${API_BASE}/api/user/${uid}`, { method: "DELETE" });
+      const response = await workerFetch(`${API_BASE}/api/user/${uid}`, { method: "DELETE" });
+      if (!response.ok) throw new Error(`Could not reset the user record (HTTP ${response.status}).`);
     }
 
     set(state => ({

@@ -1,129 +1,60 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { sendPasswordResetEmail } from "firebase/auth";
 import { useAppStore } from "@/store/useAppStore";
-import { useFirebaseEmulators } from "../hooks/firebaseConfig";
-import Register from "./Register";
+import { auth, useFirebaseEmulators } from "../hooks/firebaseConfig";
 
 export default function Login() {
-  // Unified auth slice
   const login = useAppStore(s => s.login);
   const error = useAppStore(s => s.authError);
-  const user = useAppStore(s => s.user);
-  const refreshDeviceRecord = useAppStore(s => s.refreshDeviceRecord);
-
-  // Unified user + family + children slices
-  const loadUserIdentity = useAppStore(s => s.loadUserIdentity);
-  const loadFamilyGroup = useAppStore(s => s.loadFamilyGroup);
-  const loadChildrenFromFamilyGroup = useAppStore(s => s.loadChildrenFromFamilyGroup);
-  const loadDevicesFromFamilyGroup = useAppStore(s => s.loadDevicesFromFamilyGroup);
-  const loadInvites = useAppStore(s => s.loadInvites);
-
-  // Unified KV slice
-  const loadFromKV = useAppStore(s => s.loadFromKV);
-  const activeChild = useAppStore(s => s.activeChild);
-
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const [email, setEmail] = useState(location.state?.registeredEmail || "");
   const [password, setPassword] = useState("");
-  const [registering, setRegistering] = useState(false);
-  const [registrationMessage, setRegistrationMessage] = useState("");
+  const [resetMessage, setResetMessage] = useState("");
+  const [resetError, setResetError] = useState("");
+  const [resetting, setResetting] = useState(false);
 
-  // ---------------------------------------------------------
-  // LOGIN SIDE EFFECTS (Firestore + KV)
-  // ---------------------------------------------------------
-  useEffect(() => {
-    if (!user) return;
-
-    const uid = user.uid;
-
-    (async () => {
-      // 1. Load user identity (Firestore)
-      await loadUserIdentity(uid);
-
-      // 2. Load family group (Firestore)
-      await loadFamilyGroup(uid);
-
-      // 3. Load children (Firestore)
-      await loadChildrenFromFamilyGroup();
-
-      // 4. Load devices (Firestore)
-      await loadDevicesFromFamilyGroup();
-
-      // 5. Load invites (Firestore)
-      await loadInvites(uid);
-
-      // 6. Refresh device record
-      await refreshDeviceRecord(uid);
-
-      // 7. Load KV tracker state (if active child exists)
-      const childId = useAppStore.getState().activeChild;
-      if (childId) {
-        await loadFromKV(childId);
-      }
-    })();
-  }, [user]);
-
-  // ---------------------------------------------------------
-  // LOAD TRACKER STATE WHEN activeChild CHANGES
-  // ---------------------------------------------------------
-  useEffect(() => {
-    if (activeChild) {
-      loadFromKV(activeChild);
+  const resetPassword = async () => {
+    if (!email.trim()) {
+      setResetError("Enter your email address first.");
+      return;
     }
-  }, [activeChild]);
-
-  // ---------------------------------------------------------
-  // UI
-  // ---------------------------------------------------------
-  if (user) {
-    return <div className="p-4">You are logged in.</div>;
-  }
-
-  if (useFirebaseEmulators && registering) {
-    return <Register
-      onBack={() => setRegistering(false)}
-      onRegistered={registeredEmail => {
-        setEmail(registeredEmail);
-        setPassword("");
-        setRegistrationMessage("Local test account and family created. Sign in to continue.");
-        setRegistering(false);
-      }}
-    />;
-  }
+    setResetError("");
+    setResetMessage("");
+    setResetting(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setResetMessage("If an account exists for that email, a password reset email has been sent.");
+    } catch (err) {
+      console.error("[Login] Password reset failed:", err.code || "unknown");
+      setResetError("Could not send the password reset email. Check your connection and try again.");
+    } finally {
+      setResetting(false);
+    }
+  };
 
   return (
     <div className="container mt-5" style={{ maxWidth: "400px" }}>
-      <div className="card p-4 shadow-sm">
-        <h3 className="mb-3">Login</h3>
+      <div className="card p-4 shadow-sm text-start">
+        <Link to="/" className="mb-3">← Back to Piper Tracker</Link>
+        <h1 className="h3 mb-3">Log in</h1>
         {useFirebaseEmulators && <div className="alert alert-warning">Local Firebase emulators: test data only.</div>}
-        {registrationMessage && <div className="alert alert-success" role="status">{registrationMessage}</div>}
+        {location.state?.registeredEmail && <div className="alert alert-success" role="status">{location.state.invited ? "Your test account and family are ready. Sign in to continue." : "Local test account and family created. Sign in to continue."}</div>}
+        {resetMessage && <div className="alert alert-success" role="status">{resetMessage}</div>}
+        {resetError && <div className="alert alert-danger" role="alert">{resetError}</div>}
+        {error && <div className="alert alert-danger" role="alert">{error}</div>}
 
-        {error && <div className="alert alert-danger">{error}</div>}
-
-        <input
-          className="form-control mb-3"
-          placeholder="Email"
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-        />
-
-        <input
-          className="form-control mb-3"
-          placeholder="Password"
-          type="password"
-          value={password}
-          onChange={e => setPassword(e.target.value)}
-        />
-
-        <button
-          className="btn btn-primary w-100"
-          onClick={() => login(email, password)}
-        >
-          Login
+        <form onSubmit={event => { event.preventDefault(); login(email.trim(), password); }}>
+          <label className="form-label" htmlFor="login-email">Email</label>
+          <input id="login-email" className="form-control mb-3" type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} />
+          <label className="form-label" htmlFor="login-password">Password</label>
+          <input id="login-password" className="form-control mb-3" type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} />
+          <button type="submit" className="btn btn-primary w-100">Log in</button>
+        </form>
+        <button type="button" className="btn btn-link mt-2" onClick={resetPassword} disabled={resetting}>
+          {resetting ? "Sending…" : "Forgot your password?"}
         </button>
-        {useFirebaseEmulators && (
-          <button type="button" className="btn app-btn-secondary w-100 mt-2" onClick={() => { setRegistrationMessage(""); setRegistering(true); }}>
-            Register a test family
-          </button>
-        )}
+        {useFirebaseEmulators && <Link className="btn app-btn-secondary w-100 mt-2" to="/local-registration">Register a test family</Link>}
       </div>
     </div>
   );

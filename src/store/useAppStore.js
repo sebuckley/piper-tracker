@@ -19,6 +19,7 @@ import { createFamilySlice } from "./slices/familySlice";
 import { createBankSlice } from "./slices/bankSlice";
 import { createSavingsSlice } from "./slices/savingsSlice";
 import { createGlobalTemplatesSlice } from "./slices/globalTemplatesSlice";
+import { createCalendarSyncSlice } from "./slices/calendarSlice";
 
 export const useAppStore = create((set, get) => ({
   
@@ -40,6 +41,7 @@ export const useAppStore = create((set, get) => ({
   ...createBankSlice(set, get),
   ...createSavingsSlice(set, get),
   ...createGlobalTemplatesSlice(set, get),
+  ...createCalendarSyncSlice(set, get),
 
 }));
 

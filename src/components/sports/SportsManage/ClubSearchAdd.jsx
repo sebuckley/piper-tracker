@@ -1,3 +1,4 @@
+import { workerFetch } from "../../../utils/workerFetch";
 import { useEffect, useState } from "react";
 import ClubForm from "./ClubForm";
 import { useAppStore } from "../../../store/useAppStore";
@@ -21,7 +22,7 @@ export default function ClubSearchAdd({ sport, close }) {
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(
+        const res = await workerFetch(
           `${API_BASE}/api/clubs?q=${encodeURIComponent(trimmed)}&sport=${encodeURIComponent(sport.name)}`
         );
         if (!res.ok) throw new Error("search failed");

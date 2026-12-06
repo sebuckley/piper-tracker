@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAppStore } from "../store/useAppStore";
 import ActivityCard from "./activity/ActivityComponent";
 import RewardCard from "./rewards/RewardCard";
+import CalendarPage from "./Calender";
 
 export default function Dashboard() {
   // Unified store selectors
@@ -18,8 +19,6 @@ export default function Dashboard() {
   const children = useAppStore(s => s.children);
 
   const child = children.find(c => c.id === activeChild);
-  const isEditor = useAppStore(s => s.isEditor());
-  const isOwner = useAppStore(s => s.isOwner());
 
   // ⭐ FILTER STATES
   const [filter, setFilter] = useState("last7");
@@ -183,6 +182,8 @@ export default function Dashboard() {
       {child?.preferredName || child?.firstName ||  "Child"}'s Dashboard
     </h2>
 
+    <CalendarPage dayOnly />
+
     {/* MAIN FILTER BUTTONS */}
     <div className="d-flex gap-3 flex-wrap justify-content-center mb-3">
       {[
@@ -318,9 +319,6 @@ export default function Dashboard() {
     <ActivityCard
       key={idx}
       activity={a}
-      canManage={isEditor || isOwner}
-      onEdit={() => handleEditActivity(a)}
-      onDelete={() => handleDeleteActivity(a)}
     />  )
     : (
     

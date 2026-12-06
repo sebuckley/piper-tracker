@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAdminApprovals } from "./useAdminApprovals";
+import InvitationGenerator from "./InvitationGenerator";
 
 const pendingPaths = [
   "/api/pending/sports", "/api/pending/skills", "/api/pending/routines",
@@ -139,6 +140,8 @@ export default function AdminPanel() {
       >
         Tools & Management
       </h3>
+
+      <InvitationGenerator />
 
       {/* ⭐ Developer Tools */}
       <div className="p-3 mb-3"

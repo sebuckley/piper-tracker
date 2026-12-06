@@ -15,7 +15,12 @@ const firebaseConfig = {
 
 export const useFirebaseEmulators = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === "true";
 const app = initializeApp(useFirebaseEmulators
-  ? { ...firebaseConfig, projectId: "demo-piper-tracker", authDomain: "demo-piper-tracker.firebaseapp.com" }
+  ? {
+      ...firebaseConfig,
+      projectId: "demo-piper-tracker",
+      authDomain: "demo-piper-tracker.firebaseapp.com",
+      storageBucket: "demo-piper-tracker.appspot.com"
+    }
   : firebaseConfig);
 
 export const auth = getAuth(app);

@@ -1,3 +1,4 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { API_BASE } from "../../config/api";
@@ -58,7 +59,7 @@ export default function AdminTemplateEditor() {
 
   useEffect(() => {
     async function load() {
-      const res = await fetch(`${API_BASE}/api/templates`);
+      const res = await workerFetch(`${API_BASE}/api/templates`);
       const all = await res.json();
       setTemplate(all.find(t => t.id === templateId) ?? null);
     }
@@ -103,7 +104,7 @@ export default function AdminTemplateEditor() {
 
   /* ------------------------- save / export ------------------------- */
   const saveTemplate = async () => {
-    const res = await fetch(`${API_BASE}/api/update/template`, {
+    const res = await workerFetch(`${API_BASE}/api/update/template`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(template)

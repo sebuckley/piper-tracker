@@ -1,0 +1,661 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "vite";
+import react from "@vitejs/plugin-react";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
+import { Timestamp } from "firebase/firestore";
+
+let server;
+let buildCalendarEvents;
+let getDateKey;
+let getNumberOfDaysUntilDate;
+let resolveEventDate;
+let parseICS;
+let createCalendarSyncSlice;
+let CalendarToday;
+let EventForm;
+let CalendarWeek;
+let getThemeType;
+let sortDayEvents;
+let getDisplayAllDayEvents;
+let Dashboard;
+let CalendarPage;
+let CalendarSourcesPage;
+
+before(async () => {
+  server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true },
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true },
+    plugins: [react(), {
+      name: "mock-calendar-firestore",
+      enforce: "pre",
+      transform(code, id) {
+        if (id.replaceAll("\\", "/").endsWith("/src/components/events/EventForm.jsx")) {
+          const store = 'from "../../store/useAppStore"';
+          if (!code.includes(store)) throw new Error("Cannot safely mock event form store");
+          return code.replace(store, 'from "virtual:calendar-store"');
+        }
+        if (!id.replaceAll("\\", "/").endsWith("/src/store/slices/calendarSlice.js")) return;
+        const firestore = 'from "firebase/firestore"';
+        const config = 'from "../../hooks/firebaseConfig"';
+        if (!code.includes(firestore) || !code.includes(config)) {
+          throw new Error("Cannot safely mock calendar persistence");
+        }
+        return code.replace(firestore, 'from "virtual:calendar-firestore"')
+          .replace(config, 'from "virtual:calendar-firebase-config"');
+      },
+      resolveId(source) {
+        if (source.endsWith("/store/useAppStore")) return "\0calendar-store";
+        if (source === "virtual:calendar-firestore") return "\0calendar-firestore";
+        if (source === "virtual:calendar-firebase-config") return "\0calendar-firebase-config";
+        if (source === "virtual:calendar-store") return "\0calendar-store";
+      },
+      load(id) {
+        if (id === "\0calendar-firebase-config") return "export const db = {};";
+        if (id === "\0calendar-store") return "export const useAppStore = (selector) => selector(globalThis.__calendarTestState || { addEvent: async () => {} });";
+        if (id === "\0calendar-firestore") {
+          return `
+            globalThis.__calendarTestMockLoaded = true;
+            export const collection = (...args) => args;
+            export const doc = (...args) => args;
+            export const getDocs = async () => ({ docs: [] });
+            export const setDoc = async (_ref, value) => { globalThis.__calendarTestSaved = value; };
+            export const updateDoc = async () => {};
+            export const deleteDoc = async () => {};
+          `;
+        }
+      },
+    }],
+  });
+  ({ buildCalendarEvents, sortDayEvents, getDisplayAllDayEvents } = await server.ssrLoadModule("/src/utils/calendarEvents.js"));
+  ({ getDateKey, getThemeType, getNumberOfDaysUntilDate, resolveEventDate } = await server.ssrLoadModule("/src/utils/dates.js"));
+  ({ parseICS } = await server.ssrLoadModule("/src/services/parseICS.js"));
+  ({ createCalendarSyncSlice } = await server.ssrLoadModule("/src/store/slices/calendarSlice.js"));
+  ({ default: CalendarToday } = await server.ssrLoadModule("/src/components/CalendarDayView.jsx"));
+  ({ default: EventForm } = await server.ssrLoadModule("/src/components/events/EventForm.jsx"));
+  ({ default: CalendarWeek } = await server.ssrLoadModule("/src/components/CalendarWeek.jsx"));
+  ({ default: Dashboard } = await server.ssrLoadModule("/src/components/Dashboard.jsx"));
+  ({ default: CalendarPage } = await server.ssrLoadModule("/src/components/Calender.jsx"));
+  ({ default: CalendarSourcesPage } = await server.ssrLoadModule("/src/components/CalendarSources.jsx"));
+  assert.equal(globalThis.__calendarTestMockLoaded, true, "Firestore mock must be loaded");
+});
+
+after(async () => {
+  delete globalThis.__calendarTestMockLoaded;
+  delete globalThis.__calendarTestState;
+  await server?.close();
+});
+
+test("countdowns use calendar days across clock changes and keep annual events on today", () => {
+  const springDay = new Date(2027, 2, 29, 15);
+  assert.equal(getNumberOfDaysUntilDate("2027-03-28", springDay), -1);
+  assert.equal(getNumberOfDaysUntilDate("2027-03-29", springDay), 0);
+  assert.equal(getNumberOfDaysUntilDate("2027-03-30", springDay), 1);
+  const autumnDay = new Date(2027, 9, 31, 15);
+  assert.equal(getNumberOfDaysUntilDate("2027-11-01", autumnDay), 1);
+  assert.equal(getDateKey(resolveEventDate({ dateType: "fixed", month: 10, day: 31 }, autumnDay)), "2027-10-31");
+});
+
+test("countdown cards derive today, future and past from event dates, not saved counts", () => {
+  const day = (offset) => {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    date.setDate(date.getDate() + offset);
+    return date;
+  };
+  const event = (id, offset, savedDays) => ({
+    id, name: id, date: day(offset).toISOString(), allDay: true,
+    sourceType: "custom", numberOfDaysUntil: savedDays, visibility: { countdowns: true },
+  });
+  const dob = day(0);
+  dob.setFullYear(dob.getFullYear() - 10);
+  const noop = async () => {};
+  globalThis.__calendarTestState = {
+    children: [{ id: "birthday", firstName: "Birthday child", dob: dob.toISOString() }],
+    sportsClasses: [], bankHolidays: [],
+    importedEvents: [{
+      id: "imported", name: "Imported trip", startDate: getDateKey(day(1)),
+      endDate: getDateKey(day(3)), isAllDay: true, numberOfDaysUntil: 99,
+      visibility: { countdowns: true },
+    }, {
+      id: "ongoing", name: "Ongoing trip", startDate: getDateKey(day(-1)),
+      endDate: getDateKey(day(1)), isAllDay: true,
+      visibility: { countdowns: true },
+    }, {
+      id: "finished", name: "Finished trip", startDate: getDateKey(day(-2)),
+      endDate: getDateKey(day(0)), isAllDay: true,
+      visibility: { countdowns: true },
+    }],
+    customEvents: [event("Past event", -1, 1), event("Today event", 0, 1), event("Tomorrow event", 1, 30)],
+    userProfile: { selectedDateCategories: [] },
+    loadImportedEvents: noop, loadCustomEvents: noop, loadBankHolidays: noop,
+  };
+  try {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CalendarPage)));
+    const countdowns = html.split('class="countDownSection"')[1];
+    assert.ok(countdowns);
+    assert.doesNotMatch(countdowns, /Past event/);
+    assert.match(countdowns, /Today event[\s\S]*?Today!/);
+    assert.match(countdowns, /Tomorrow event[\s\S]*?Tomorrow/);
+    assert.match(countdowns, /Birthday child&#x27;s birthday[\s\S]*?Today!/);
+    assert.match(countdowns, /Ongoing trip[\s\S]*?Today!/);
+    assert.doesNotMatch(countdowns, /Finished trip/);
+    assert.equal((countdowns.match(/Imported trip/g) || []).length, 1);
+    assert.match(countdowns, /Imported trip[\s\S]*?Tomorrow/);
+    assert.ok(countdowns.indexOf("Today event") < countdowns.indexOf("Tomorrow event"));
+  } finally {
+    delete globalThis.__calendarTestState;
+  }
+});
+
+test("calendar keeps past events but only shows current countdown labels", () => {
+  const today = new Date(2027, 2, 29, 15);
+  const renderEvent = (date, isAllDay) => {
+    const [event] = buildCalendarEvents({ customEvents: [{
+      id: "event", name: "Theatre", date, allDay: isAllDay, duration: isAllDay ? null : 60,
+      numberOfDaysUntil: 1, visibility: { countdowns: true },
+    }] }).events;
+    return renderToStaticMarkup(createElement(CalendarToday, {
+      events: [event], selectedDate: new Date(`${date}T00:00:00`), today, onDateChange() {},
+    }));
+  };
+  for (const isAllDay of [true, false]) {
+    const past = renderEvent("2027-03-28", isAllDay);
+    assert.match(past, /Theatre/);
+    assert.doesNotMatch(past, /days? remaining/);
+    const current = renderEvent("2027-03-29", isAllDay);
+    assert.match(current, /Theatre/);
+    assert.match(current, />Today<\/(?:span|div)>/);
+    assert.doesNotMatch(current, /days? remaining/);
+    assert.match(renderEvent("2027-03-30", isAllDay), /1 day remaining/);
+  }
+});
+
+test("dashboard and calendar routes share day events and link to calendar import", () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const noop = async () => {};
+  globalThis.__calendarTestState = {
+    behaviourLogs: [], achievements: [], rewardLogs: [], sportsFeedback: [], starBalance: 0,
+    children: [{ id: "child", firstName: "Alex" }], activeChild: "child",
+    isEditor: () => true, isOwner: () => true,
+    sportsClasses: [{ name: "Club", classSessions: [{ id: "session", status: "live", day: "Monday", time: "15:00" }] }],
+    bankHolidays: [], importedEvents: [],
+    customEvents: [
+      { id: "event", name: "Dashboard event", date: today, allDay: true },
+      { id: "tomorrow", name: "Selected day event", date: tomorrow, allDay: true },
+    ],
+    calendarSources: [], userProfile: { selectedDateCategories: [] },
+    loadImportedEvents: noop, loadCustomEvents: noop, loadBankHolidays: noop,
+    loadCalendarSources: noop, addCalendarSource: noop, saveImportedEvents: noop,
+    deleteCalendarSource: noop, toggleCalendarSource: noop, updateSourceVisibility: noop, syncCalendarSource: noop,
+  };
+  try {
+    const render = (component, entry) => renderToStaticMarkup(createElement(MemoryRouter, {
+      initialEntries: [entry],
+    }, createElement(component)));
+    const dashboard = render(Dashboard, "/");
+    assert.match(dashboard, /Day Calendar/);
+    assert.match(dashboard, /Dashboard event/);
+    assert.match(dashboard, /href="\/calendar"[^>]*>View full calendar/);
+    assert.doesNotMatch(dashboard, /Weekly Activity Calendar/);
+
+    const calendar = render(CalendarPage, { pathname: "/calendar", state: { selectedDate: tomorrow.getTime() } });
+    assert.match(calendar, /Weekly Activity Calendar/);
+    assert.match(calendar.split("Previous Week")[0], /Selected day event/);
+    assert.match(calendar, /href="\/add-calendar"[^>]*>Add calendar/);
+    const sources = render(CalendarSourcesPage, { pathname: "/add-calendar", state: { showAddForm: true } });
+    assert.match(sources, /href="\/calendar"[^>]*>Back to calendar/);
+    assert.match(sources, /Save Source/);
+    assert.doesNotMatch(render(CalendarSourcesPage, "/add-calendar"), /Save Source/);
+  } finally {
+    delete globalThis.__calendarTestState;
+  }
+});
+
+test("addEvent persists the complete custom event", async () => {
+  const event = {
+    name: "Trip",
+    date: "2027-03-13T00:00:00.000Z",
+    startDate: "2027-03-13",
+    endDate: "2027-03-15",
+    categories: ["holiday"],
+    destination: "Paris",
+  };
+  const state = { familyGroupId: "family", user: { uid: "user" }, customEvents: [] };
+  const slice = createCalendarSyncSlice(
+    (update) => Object.assign(state, typeof update === "function" ? update(state) : update),
+    () => ({ ...state, ...slice })
+  );
+  await slice.addEvent(event);
+  const saved = globalThis.__calendarTestSaved;
+  delete globalThis.__calendarTestSaved;
+  assert.equal(saved.startDate, event.startDate);
+  assert.equal(saved.endDate, event.endDate);
+  assert.equal(saved.destination, event.destination);
+  assert.deepEqual(saved.categories, ["holiday", "family"]);
+  assert.equal(state.customEvents[0], saved);
+  assert.deepEqual(
+    buildCalendarEvents({ customEvents: [saved] }).events.map((item) => getDateKey(item.date)),
+    ["2027-03-13", "2027-03-14", "2027-03-15"]
+  );
+});
+
+test("calendar source retains the id used by its imported events", async () => {
+  const state = { familyGroupId: "family", calendarSources: [] };
+  const slice = createCalendarSyncSlice(
+    (update) => Object.assign(state, typeof update === "function" ? update(state) : update),
+    () => state
+  );
+  await slice.addCalendarSource({ id: "source-id", name: "School", category: "schoolHoliday" });
+  assert.equal(globalThis.__calendarTestSaved.id, "source-id");
+  assert.equal(state.calendarSources[0].id, "source-id");
+  delete globalThis.__calendarTestSaved;
+});
+
+test("custom date-only ranges include both days across a clock change", () => {
+  const { events } = buildCalendarEvents({
+    customEvents: [{
+      id: "trip",
+      name: "Trip",
+      startDate: "2027-03-13",
+      endDate: "2027-03-15",
+      duration: 60,
+      allDay: true,
+    }],
+  });
+  assert.deepEqual(events.map((event) => getDateKey(event.date)), [
+    "2027-03-13", "2027-03-14", "2027-03-15",
+  ]);
+  assert.ok(events.every((event) => event.multiDay && event.isAllDay));
+  assert.ok(events.every((event) => getDateKey(event.originalEndDate) === "2027-03-15"));
+});
+
+test("custom 17th-to-21st ranges include every day and retain the original id", () => {
+  const { events } = buildCalendarEvents({
+    customEvents: [{ id: "santa", date: "2027-12-17", endDate: "2027-12-21" }],
+  });
+  assert.deepEqual(events.map((event) => getDateKey(event.date)), [
+    "2027-12-17", "2027-12-18", "2027-12-19", "2027-12-20", "2027-12-21",
+  ]);
+  assert.ok(events.every((event) => event.originalEventId === "santa"));
+});
+
+test("date-only or start-only events stay on one day, including timed events", () => {
+  for (const source of ["customEvents", "importedEvents"]) {
+    for (const start of [{ date: "2027-12-17" }, { startDate: "2027-12-17" }]) {
+      const { events } = buildCalendarEvents({
+        [source]: [{ id: "a", ...start, duration: 90, time: "14:00" }],
+      });
+      assert.equal(events.length, 1);
+      assert.equal(getDateKey(events[0].date), "2027-12-17");
+      assert.equal(events[0].isAllDay, false);
+      assert.equal(events[0].multiDay, false);
+      assert.equal(events[0].time, "14:00");
+    }
+  }
+});
+
+test("editing a legacy custom event offers a date range", () => {
+  const html = renderToStaticMarkup(createElement(EventForm, {
+    mode: "edit",
+    event: { id: "old", name: "Trip", date: new Date(2027, 11, 17).toISOString(), categories: ["family"] },
+  }));
+  assert.match(html, /End Date \(optional\)/);
+  assert.match(html, /value="2027-12-17"/);
+  assert.match(html, /Save Changes/);
+});
+
+test("imported ICS events use exclusive end dates after Firestore reload", () => {
+  const imported = parseICS(
+    "BEGIN:VEVENT\nUID:trip\nSUMMARY:Trip\nDTSTART;VALUE=DATE:20270313\nDTEND;VALUE=DATE:20270316\nEND:VEVENT",
+    { id: "source" }
+  )[0];
+  const timestamp = (date) => ({ seconds: date.getTime() / 1000 });
+  const { events } = buildCalendarEvents({
+    importedEvents: [{
+      ...imported,
+      startDate: timestamp(imported.startDate),
+      endDate: { toDate: () => imported.endDate },
+    }],
+  });
+  assert.deepEqual(events.map((event) => getDateKey(event.date)), [
+    "2027-03-13", "2027-03-14", "2027-03-15",
+  ]);
+  assert.ok(events.every((event) => event.isAllDay && event.multiDay));
+});
+
+test("ICS folded lines retain complete unique event IDs and summaries", () => {
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "UID:school-transition-",
+    " 20261022@example.test",
+    "DTSTART;VALUE=DATE:20261022",
+    "DTEND;VALUE=DATE:20261023",
+    "SUMMARY:Last pupil day of",
+    "  term",
+    "END:VEVENT",
+    "BEGIN:VEVENT",
+    "UID:school-transition-",
+    " 20261218@example.test",
+    "DTSTART;VALUE=DATE:20261218",
+    "DTEND;VALUE=DATE:20261219",
+    "SUMMARY:Last pupil day of term",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const events = parseICS(ics, { id: "school", category: "schoolHoliday" });
+  assert.deepEqual(events.map((event) => event.id), [
+    "school-transition-20261022@example.test",
+    "school-transition-20261218@example.test",
+  ]);
+  assert.equal(events[0].name, "Last pupil day of term");
+});
+
+test("school breaks are inferred only between matching term markers, excluding weekends and INSET", () => {
+  const schoolEvent = (id, name, date, sourceId = "school") => ({
+    id, name, sourceId, sourceType: "ics", category: "schoolHoliday", isAllDay: true,
+    startDate: date, visibility: { week: true },
+  });
+  const events = [
+    schoolEvent("end", "Year 1 last pupil day of term", "2026-10-22"),
+    schoolEvent("inset", "INSET Day", "2026-10-23"),
+    schoolEvent("return", "Back to school today", "2026-11-02"),
+    schoolEvent("unmatched", "Last pupil day of term", "2026-12-18"),
+    schoolEvent("other-return", "Back to school today", "2027-01-04", "other-school"),
+  ];
+  const calendar = buildCalendarEvents({ importedEvents: events }).events;
+  assert.deepEqual(calendar.filter((event) => event.inferred).map((event) => getDateKey(event.date)), [
+    "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30",
+  ]);
+  assert.ok(calendar.some((event) => event.name === "INSET Day" && getDateKey(event.date) === "2026-10-23"));
+  assert.ok(calendar.filter((event) => event.inferred).every((event) => event.category === "schoolHoliday"));
+});
+
+test("unfinished summer break runs through the August bank holiday but excludes INSET and weekends", () => {
+  const schoolEvent = (id, name, date) => ({
+    id, name, sourceId: "school", sourceType: "ics", category: "schoolHoliday",
+    isAllDay: true, startDate: date,
+  });
+  const events = buildCalendarEvents({
+    importedEvents: [
+      schoolEvent("end", "Last pupil day of term", "2027-07-16"),
+      schoolEvent("inset", "INSET Day", "2027-07-19"),
+      schoolEvent("bank", "Summer bank holiday — school closed", "2027-08-30"),
+    ],
+  }).events;
+  const holidays = events.filter((event) => event.inferred);
+  const dates = holidays.map((event) => getDateKey(event.date));
+  assert.equal(dates[0], "2027-07-20");
+  assert.equal(dates.at(-1), "2027-08-30");
+  assert.equal(dates.length, 30);
+  assert.ok(!dates.includes("2027-07-19"));
+  assert.ok(!dates.includes("2027-07-24"));
+  assert.ok(!dates.includes("2027-08-31"));
+  assert.ok(events.some((event) => event.name === "INSET Day"));
+  assert.match(holidays[0].description, /Assumed through the August bank holiday/);
+});
+
+test("summer uses a known return date in preference to the bank holiday assumption", () => {
+  const common = { sourceId: "school", category: "schoolHoliday", isAllDay: true };
+  const { events } = buildCalendarEvents({
+    importedEvents: [
+      { ...common, id: "end", name: "Last pupil day of term", startDate: "2027-07-16" },
+      { ...common, id: "return", name: "Back to school today", startDate: "2027-08-23" },
+    ],
+    bankHolidays: [{ id: "bank", name: "Summer bank holiday", date: "2027-08-30" }],
+  });
+  const holidays = events.filter((event) => event.inferred);
+  assert.equal(getDateKey(holidays.at(-1).date), "2027-08-20");
+  assert.match(holidays[0].description, /next return to school/);
+});
+
+test("summer fallback uses the actual bank holiday when the school source lacks one", () => {
+  const { events } = buildCalendarEvents({
+    importedEvents: [{ id: "end", name: "Last pupil day of term", sourceId: "school",
+      category: "schoolHoliday", isAllDay: true, startDate: "2027-07-16" }],
+    bankHolidays: [{ id: "bank", name: "Summer bank holiday", date: "2027-08-30" }],
+  });
+  assert.ok(events.some((event) => event.inferred && getDateKey(event.date) === "2027-08-30"));
+  assert.ok(!events.some((event) => event.inferred && getDateKey(event.date) === "2027-08-31"));
+});
+
+test("summer fallback does not guess when no bank holiday is available", () => {
+  const warn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  try {
+    const { events } = buildCalendarEvents({
+      importedEvents: [{ id: "end", name: "Last pupil day of term", sourceId: "school",
+        category: "schoolHoliday", isAllDay: true, startDate: "2027-07-16" }],
+    });
+    assert.equal(events.filter((event) => event.inferred).length, 0);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0][0], /without an August bank holiday date/);
+  } finally {
+    console.warn = warn;
+  }
+});
+
+test("Firestore school calendar timestamps expand to all included holiday days", () => {
+  const timestamp = (day) => Timestamp.fromDate(new Date(2027, 6, day));
+  const { events } = buildCalendarEvents({
+    importedEvents: [
+      { id: "inset", name: "INSET", category: "schoolHoliday", isAllDay: true,
+        date: timestamp(19), startDate: timestamp(19), endDate: timestamp(20) },
+      { id: "break", name: "School break", category: "schoolHoliday", isAllDay: true,
+        date: timestamp(20), startDate: timestamp(20), endDate: timestamp(24) },
+    ],
+  });
+  assert.deepEqual(events.map((event) => [event.name, getDateKey(event.date)]), [
+    ["INSET", "2027-07-19"],
+    ["School break", "2027-07-20"],
+    ["School break", "2027-07-21"],
+    ["School break", "2027-07-22"],
+    ["School break", "2027-07-23"],
+  ]);
+});
+
+test("timed imports ending at midnight do not add another day", () => {
+  const imported = parseICS(
+    "BEGIN:VEVENT\nUID:show\nSUMMARY:Show\nDTSTART:20270313T220000\nDTEND:20270314T000000\nEND:VEVENT",
+    { id: "source" }
+  )[0];
+  const { events } = buildCalendarEvents({ importedEvents: [imported] });
+  assert.equal(events.length, 1);
+  assert.equal(getDateKey(events[0].date), "2027-03-13");
+  assert.equal(events[0].isAllDay, false);
+  assert.equal(events[0].multiDay, false);
+  assert.equal(events[0].time, "22:00");
+});
+
+test("distinct custom and imported all-day events survive holiday merging", () => {
+  const { events } = buildCalendarEvents({
+    customEvents: [{ id: "a", name: "Trip", date: "2027-05-01", allDay: true }],
+    importedEvents: [{ id: "b", name: "Party", date: "2027-05-01", isAllDay: true }],
+    keyEvents: [{ id: "c", name: "Holiday", date: "2027-05-01" }],
+  });
+  assert.deepEqual(events.map((event) => event.name).sort(), ["Holiday", "Party", "Trip"]);
+});
+
+test("day view shows overlapping all-day events and keeps multi-day events on later dates", () => {
+  const { events } = buildCalendarEvents({
+    customEvents: [{ id: "trip", name: "Trip", startDate: "2027-05-01", endDate: "2027-05-02", allDay: true }],
+    keyEvents: [{ id: "holiday", name: "Holiday", date: new Date(2027, 4, 1) }],
+  });
+  const renderDay = (day) => renderToStaticMarkup(createElement(CalendarToday, {
+    events,
+    selectedDate: new Date(2027, 4, day),
+    onDateChange() {},
+  }));
+  const firstDay = renderDay(1);
+  assert.match(firstDay, /Holiday/);
+  assert.match(firstDay, />Trip</);
+  assert.doesNotMatch(firstDay, /aria-label="Next events"/);
+  assert.match(renderDay(2), /Trip/);
+  assert.match(renderDay(3), /No activities or events/);
+});
+
+test("all-day themes recognize custom, imported and religious event categories", () => {
+  assert.equal(getThemeType({ name: "Holiday", categories: ["holiday", "family"] }), "holiday");
+  assert.equal(getThemeType({ name: "Imported holiday", category: "holiday" }), "holiday");
+  assert.equal(getThemeType({ name: "Weekend away", categories: ["weekendAway"] }), "trip");
+  assert.equal(getThemeType({ name: "School break", category: "schoolHoliday" }), "schoolHoliday");
+  assert.equal(getThemeType({ name: "Festival", religions: ["islamic"] }), "religiousHoliday");
+  assert.equal(getThemeType({ name: "Bank holiday", categories: ["bankHoliday"] }), "publicHoliday");
+});
+
+test("school return markers have their own theme in day and week views", () => {
+  const date = new Date(2027, 8, 2);
+  const events = [
+    { id: "return", name: "School: back to school today", category: "schoolHoliday", isAllDay: true, date },
+  ];
+  assert.equal(getThemeType(events[0]), "schoolReturn");
+  assert.equal(getThemeType({ name: "School: school returns today", category: "schoolHoliday" }), "schoolReturn");
+  assert.equal(getThemeType({ name: "School: Year 6 pupils return", category: "schoolHoliday" }), "schoolReturn");
+  assert.equal(getThemeType({ name: "School break", category: "schoolHoliday" }), "schoolHoliday");
+  const props = { events, selectedDate: date, onDateChange() {} };
+  assert.match(renderToStaticMarkup(createElement(CalendarToday, props)), /background:#eef2ff/);
+  assert.match(renderToStaticMarkup(createElement(CalendarWeek, props)), /background:#eef2ff/);
+});
+
+test("family holidays outrank bank holidays, which outrank school holidays", () => {
+  const bank = { name: "Bank holiday", source: "bankHoliday", categories: ["bankHoliday"] };
+  for (const category of ["holiday", "weekendAway", "religiousHoliday"]) {
+    const holiday = { name: "Holiday", categories: [category] };
+    assert.equal(sortDayEvents([bank, holiday])[0], holiday);
+  }
+  const school = { name: "School break", category: "schoolHoliday", source: "imported" };
+  assert.equal(sortDayEvents([school, bank])[0], bank);
+  const activity = { name: "Family day", categories: ["family"] };
+  assert.equal(sortDayEvents([activity, bank])[0], bank);
+});
+
+test("holiday themes take priority over a bank holiday in both calendar views", () => {
+  const date = new Date(2027, 4, 3);
+  const { events } = buildCalendarEvents({
+    bankHolidays: [{ id: "bank", name: "May bank holiday", date }],
+    customEvents: [{
+      id: "trip", name: "Family holiday", startDate: "2027-05-03",
+      endDate: "2027-05-04", categories: ["holiday"], allDay: true,
+    }],
+  });
+  const firstDay = events.filter((event) => getDateKey(event.date) === "2027-05-03");
+  assert.equal(sortDayEvents(firstDay)[0].name, "Family holiday");
+  const props = { events, selectedDate: date, onDateChange() {} };
+  const dayHtml = renderToStaticMarkup(createElement(CalendarToday, props));
+  assert.match(dayHtml, /background:#eff6ff/);
+  assert.match(dayHtml, /Family holiday/);
+  assert.match(dayHtml, /May bank holiday/);
+  const weekHtml = renderToStaticMarkup(createElement(CalendarWeek, props));
+  assert.match(weekHtml, /background:#eff6ff/);
+  assert.equal((weekHtml.match(/Family holiday/g) || []).length, 2);
+  assert.match(weekHtml, /May bank holiday/);
+});
+
+test("religious holidays are retained when merged with a bank holiday", () => {
+  const date = new Date(2027, 4, 3);
+  const { events } = buildCalendarEvents({
+    bankHolidays: [{ id: "bank", name: "May bank holiday", date }],
+    keyEvents: [{ id: "festival", name: "Festival", date, religions: ["islamic"] }],
+  });
+  assert.equal(events.length, 1);
+  assert.equal(events[0].name, "Festival");
+  assert.equal(getThemeType(events[0]), "religiousHoliday");
+});
+
+test("bank holidays replace school closures in day and week displays without deleting events", () => {
+  const date = new Date(2027, 4, 3);
+  const { events } = buildCalendarEvents({
+    bankHolidays: [{ id: "bank", name: "Bank holiday", date }],
+    importedEvents: [
+      { id: "school", name: "School break", category: "schoolHoliday",
+        isAllDay: true, startDate: date, endDate: new Date(2027, 4, 4) },
+      { id: "closed", name: "School: Early May bank holiday — school closed", category: "schoolHoliday",
+        isAllDay: true, startDate: date },
+      { id: "return", name: "School: back to school today", category: "schoolHoliday",
+        isAllDay: true, startDate: date },
+    ],
+    customEvents: [{ id: "trip", name: "Family trip", date, categories: ["trip"], allDay: true }],
+  });
+  const dayEvents = events.filter((event) => getDateKey(event.date) === "2027-05-03");
+  assert.ok(dayEvents.some((event) => event.name === "School break"));
+  const props = { events, selectedDate: date, onDateChange() {} };
+  const dayHtml = renderToStaticMarkup(createElement(CalendarToday, props));
+  assert.match(dayHtml, /Family trip/);
+  assert.match(dayHtml, /Bank holiday/);
+  assert.match(dayHtml, /back to school today/);
+  assert.doesNotMatch(dayHtml, /School break|school closed/);
+  const weekHtml = renderToStaticMarkup(createElement(CalendarWeek, props));
+  assert.match(weekHtml, /Bank holiday/);
+  assert.match(weekHtml, /Family trip/);
+  assert.match(weekHtml, /back to school today/);
+  assert.doesNotMatch(weekHtml, /School break|school closed/);
+});
+
+test("inferred school holidays are hidden only on the bank holiday", () => {
+  const date = new Date(2026, 11, 28);
+  const { events } = buildCalendarEvents({
+    bankHolidays: [{ id: "bank", name: "Bank holiday", date }],
+    importedEvents: [
+      { id: "end", sourceId: "school", category: "schoolHoliday", name: "Last pupil day of term", startDate: "2026-12-18", isAllDay: true },
+      { id: "return", sourceId: "school", category: "schoolHoliday", name: "Back to school today", startDate: "2027-01-04", isAllDay: true },
+    ],
+  });
+  const bankDay = getDisplayAllDayEvents(events.filter((event) => getDateKey(event.date) === "2026-12-28"));
+  const nextDay = getDisplayAllDayEvents(events.filter((event) => getDateKey(event.date) === "2026-12-29"));
+  assert.deepEqual(bankDay.map((event) => event.name), ["Bank holiday"]);
+  assert.deepEqual(nextDay.map((event) => event.name), ["School holiday (inferred)"]);
+});
+
+test("identical all-day labels are shown once but distinct events remain visible", () => {
+  const date = new Date(2027, 4, 4);
+  const events = [
+    { id: "first", name: "School holiday", category: "schoolHoliday", date, isAllDay: true },
+    { id: "second", name: "  SCHOOL  holiday ", category: "schoolHoliday", date, isAllDay: true },
+    { id: "party", name: "Party", date, isAllDay: true },
+    { id: "timed", name: "School holiday", date, isAllDay: false, time: "15:00" },
+  ];
+  const displayed = getDisplayAllDayEvents(events.filter((event) => event.isAllDay));
+  assert.deepEqual(displayed.map((event) => event.id), ["first", "party"]);
+  const html = renderToStaticMarkup(createElement(CalendarToday, { events, selectedDate: date, onDateChange() {} }));
+  assert.equal((html.match(/School holiday/g) || []).length, 2);
+  assert.match(html, /Party/);
+  assert.match(html, /15:00/);
+  assert.doesNotMatch(html, /aria-label="Next events"/);
+});
+
+test("day view reserves compact space without a scrollbar for empty and busy days", () => {
+  const date = new Date(2027, 4, 4);
+  for (const events of [[], [{ id: "busy", name: "Activity", date, time: "15:00" }]]) {
+    const html = renderToStaticMarkup(createElement(CalendarToday, { events, selectedDate: date, onDateChange() {} }));
+    assert.match(html, /min-height:300px;display:flex;flex-direction:column/);
+    assert.doesNotMatch(html, /overflow-y:auto/);
+    assert.doesNotMatch(html, /aria-label="Next events"/);
+  }
+});
+
+test("day event pagination shows three events in time order", () => {
+  const date = new Date(2027, 4, 4);
+  const events = [
+    { id: "late", name: "Evening", date, time: "18:00" },
+    { id: "early", name: "Morning", date, time: "9:00" },
+    { id: "noon", name: "Noon", date, time: "12:00" },
+    { id: "afternoon", name: "Afternoon", date, time: "15:00" },
+  ];
+  const html = renderToStaticMarkup(createElement(CalendarToday, { events, selectedDate: date, onDateChange() {} }));
+  assert.match(html, /Morning/);
+  assert.match(html, /Noon/);
+  assert.match(html, /Afternoon/);
+  assert.doesNotMatch(html, /Evening/);
+  assert.match(html, /1–3 of 4/);
+  assert.match(html, /aria-label="Previous events" disabled/);
+  assert.match(html, /grid-template-columns:repeat\(3, minmax\(0, 1fr\)\)/);
+});

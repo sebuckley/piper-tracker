@@ -1,3 +1,4 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { DEV_API_BASE, PRODUCTION_API_BASE } from "../../config/api";
 
 export function getAdminEnvironment(search) {
@@ -14,7 +15,7 @@ export function getAdminEnvironment(search) {
 }
 
 export async function adminRequest(apiBase, path, options) {
-  const response = await fetch(`${apiBase}${path}`, options);
+  const response = await workerFetch(`${apiBase}${path}`, options);
   if (!response.ok) {
     throw new Error(`${options?.method || "GET"} ${path} failed (HTTP ${response.status}).`);
   }

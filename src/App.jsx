@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { HashRouter, Routes, Route, Navigate, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { HashRouter, Routes, Route, Navigate, Outlet, useNavigate } from "react-router-dom";
 import HoldScreen2 from "./components/reusable/HoldScreen2";
 // import { FaUserLock } from "react-icons/fa";
 // import { FaSpinner } from "react-icons/fa"
@@ -9,6 +9,12 @@ import { useAppStore } from "@/store/useAppStore";
 import useScreenSize from "./utils/useScreenSize";
 
 import Login from "./components/Login";
+import PrivacyPolicy from "./components/PrivacyPolicy";
+import TermsOfService from "./components/TermsOfService";
+import Support from "./components/Support";
+import Landing from "./components/Landing";
+import Register from "./components/Register";
+import { useFirebaseEmulators } from "./hooks/firebaseConfig";
 import Profile from "./components/Profile";
 import Header from "./components/Header";
 import NavigationTabs from "./components/navigation/Tabs";
@@ -18,6 +24,8 @@ import AddBehaviour from "./components/AddBehaviour";
 import AddAchievement from "./components/AddAchievement";
 import SportsClasses from "./components/SportsClasses";
 import Rewards from "./components/Rewards";
+import CalendarPage from "./components/Calender";
+import CalendarSourcesPage from "./components/CalendarSources";
 
 import Settings from "./components/Settings";
 import BehaviourSettings from "./components/settings/BehaviourSettings";
@@ -26,6 +34,8 @@ import RewardsSettings from "./components/settings/RewardSettings";
 import DeviceSettings from "./components/settings/DeviceManagement";
 import FamilySettings from "./components/settings/FamilySettings";
 import ChildManager from "./components/settings/ChildManager";
+import TesterInvitations from "./components/settings/TesterInvitations";
+import InvitationGenerator from "./components/settings/InvitationGenerator";
 import BankAccountSettings from "./components/settings/BankAccountSettings";
 
 import AdminPanel from "./components/settings/AdminPanel"
@@ -51,6 +61,7 @@ import SessionHistory from "./components/sports/SessionHistory";
 
 import BankAccounts from "./components/bank/BankAccount";
 import BankAccountHistory from "./components/bank/BankAccountHistory";
+import FooterPublic from "./components/FooterPublic";
 
 async function logLoginStep(label, action) {
   const start = Date.now();
@@ -83,8 +94,45 @@ function EditableRoutes() {
   return isViewer ? <Navigate to="/" replace /> : <Outlet />;
 }
 
+function LocalRegistration() {
+  const navigate = useNavigate();
+  if (!useFirebaseEmulators) return <Navigate to="/login" replace />;
+  return <Register
+    onBack={() => navigate("/login")}
+    onRegistered={registeredEmail => navigate("/login", { replace: true, state: { registeredEmail } })}
+  />;
+}
+
+function InvitedRegistration() {
+  const navigate = useNavigate();
+  if (import.meta.env.VITE_INVITED_REGISTRATION_ENABLED !== "true") return <Navigate to="/login" replace />;
+  return <Register invited
+    onBack={() => navigate("/login")}
+    onRegistered={registeredEmail => navigate("/login", { replace: true, state: { registeredEmail, invited: true } })}
+  />;
+}
+
+function PublicPages() {
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/terms" element={<TermsOfService />} />
+        <Route path="/support" element={<Support />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/local-registration" element={<LocalRegistration />} />
+        <Route path="/invite/register" element={<InvitedRegistration />} />
+        <Route path="*" element={<Login />} />
+      </Routes>
+    </HashRouter>
+  );
+}
+
 
 export default function App() {
+  const [initialization, setInitialization] = useState({ user: null, error: null, ready: false });
+  const [initializationAttempt, setInitializationAttempt] = useState(0);
   // Unified store: auth + user + family + children + devices + KV
   const user = useAppStore(s => s.user);
   const authLoading = useAppStore(s => s.authLoading);
@@ -109,16 +157,30 @@ export default function App() {
   const loadFromKV = useAppStore(s => s.loadFromKV);
   const loadDefaultSports = useAppStore(s => s.loadDefaultSports);
   const loadingData = useAppStore(s => s.loadingData);
+  const loadedTrackerChildId = useAppStore(s => s.loadedTrackerChildId);
   const trackerLoadError = useAppStore(s => s.trackerLoadError);
+  const trackerSaveError = useAppStore(s => s.trackerSaveError);
+  const trackerPendingSaves = useAppStore(s => s.trackerPendingSaves);
   const familyGroupId = useAppStore(s => s.familyGroupId);
   const deviceId = useAppStore(s => s.deviceId);
+  const [exportError, setExportError] = useState("");
+
+  useEffect(() => {
+    if (!trackerSaveError && !trackerPendingSaves) return;
+    const warn = event => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [trackerSaveError, trackerPendingSaves]);
 
   // Init auth listener
   useEffect(() => {
     console.info("[Login] Initializing device and authentication listener");
     useAppStore.getState().initDevice();
     initAuth();
-  }, []);
+  }, [initAuth]);
 
   // Load Firestore + KV after login
   useEffect(() => {
@@ -128,39 +190,44 @@ export default function App() {
     }
 
     const uid = user.uid;
-
+    let cancelled = false;
     (async () => {
+      setInitialization({ user, error: null, ready: false });
+      let step = "account data";
       try {
         await logLoginStep("Load user identity", () => loadUserIdentity(uid));
         if (!useAppStore.getState().userProfile?.uid) {
-          console.warn("[Login] User profile was not found");
+          throw new Error("User profile was not found.");
         }
         await logLoginStep("Load family group", () => loadFamilyGroup(uid));
         if (!useAppStore.getState().familyGroupId) {
-          console.warn("[Login] No family group is available");
+          throw new Error("No family group is available.");
         }
         await logLoginStep("Load children", () => loadChildrenFromFamilyGroup());
         await logLoginStep("Load devices", () => loadDevicesFromFamilyGroup());
         await logLoginStep("Refresh device record", () => refreshDeviceRecord(uid));
-        await logLoginStep("Select active child", () => loadActiveChildOnLogin());
+        const selectedChild = await logLoginStep("Select active child", () => loadActiveChildOnLogin());
+        step = "sport templates";
         await logLoginStep("Load sport templates", () => loadDefaultSports());
-
-        const childId = useAppStore.getState().activeChild;
-        if (childId) {
-          const loaded = await logLoginStep("Load child tracker state", () => loadFromKV(childId));
-          if (loaded === false) console.error("[Login] Child tracker state was not loaded; see KV diagnostics above");
-        } else {
-          console.warn("[Login] No active child selected; tracker state cannot be loaded");
-        }
+        if (!cancelled) setInitialization({ user, error: null, ready: true, onboarding: !selectedChild });
       } catch {
         console.error("[Login] Account initialization stopped; see the failed step above");
+        if (!cancelled) setInitialization({
+          user,
+          error: step === "sport templates"
+            ? "Could not load sport templates. Check that the tracker API is running, then retry."
+            : "Could not load your account data. Check your connection and retry.",
+          ready: false
+        });
       }
     })();
-  }, [user]);
+    return () => { cancelled = true; };
+  }, [user, initializationAttempt, loadUserIdentity, loadFamilyGroup, loadChildrenFromFamilyGroup,
+    loadDevicesFromFamilyGroup, refreshDeviceRecord, loadActiveChildOnLogin, loadDefaultSports]);
 
   // Reload KV when active child changes
   useEffect(() => {
-    if (!activeChild) return;
+    if (!activeChild || !user || initialization.user !== user || !initialization.ready || initialization.onboarding) return;
     logLoginStep("Load tracker state after child selection", () => loadFromKV(activeChild))
       .then(loaded => {
         if (loaded === false) console.error("[Login] Selected child's tracker state was not loaded; see KV diagnostics above");
@@ -168,7 +235,7 @@ export default function App() {
       .catch(() => {
         console.error("[Login] Selected child's tracker state failed to load; see the failed step above");
       });
-  }, [activeChild]);
+  }, [activeChild, user, initialization, loadFromKV]);
 
   useEffect(() => {
     if (!user || !familyGroupId || !deviceId) return;
@@ -186,7 +253,76 @@ export default function App() {
   
     />;
 
-  if (!user) return <Login />;
+  if (!user) return <PublicPages />;
+
+  if (trackerSaveError) return (
+    <div className="container mt-5" style={{ maxWidth: "600px" }}>
+      <div className="alert alert-danger" role="alert">
+        <h2 className="h5">Tracker changes could not be saved</h2>
+        <p>{trackerSaveError.message}</p>
+        <p>Your changes are still in this browser session. Download an encrypted recovery copy before leaving or discarding them. Recovery has only been tested with synthetic data; contact an administrator for help.</p>
+        {exportError && <p role="alert">{exportError}</p>}
+        <div className="d-flex gap-2 flex-wrap">
+          <button className="btn btn-primary" onClick={async () => {
+            try {
+              const content = await useAppStore.getState().exportUnsavedTracker();
+              const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+              const link = document.createElement("a");
+              link.href = url;
+              link.download = "piper-unsaved-trackers.json";
+              link.click();
+              URL.revokeObjectURL(url);
+              setExportError("");
+            } catch {
+              setExportError("Could not export the unsaved changes. Check that you are signed in as the account that made them, and contact an administrator.");
+            }
+          }}>Download encrypted recovery copy</button>
+          <button className="btn btn-outline-danger" disabled={trackerPendingSaves > 0} onClick={() => {
+            if (!window.confirm("Discard all unsaved changes in this session and reload the saved tracker?")) return;
+            try {
+              useAppStore.getState().discardUnsavedTracker();
+              if (activeChild) loadFromKV(activeChild);
+              setExportError("");
+            } catch (error) {
+              setExportError(error.message);
+            }
+          }}>Discard changes and reload</button>
+          <button className="btn btn-outline-secondary" onClick={() => useAppStore.getState().logout()}>Sign out</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (initialization.user !== user || (!initialization.ready && !initialization.error)) return <HoldScreen2
+      title="Loading Your Data"
+      subtitle="Preparing your family and tracker."
+    />;
+
+  if (initialization.error) return (
+    <div className="container mt-5" style={{ maxWidth: "600px" }}>
+      <div className="alert alert-danger" role="alert">
+        <h2 className="h5">Unable to initialize your account</h2>
+        <p>{initialization.error}</p>
+        {import.meta.env.DEV && <p>For local development, start the Worker in another terminal with <code>{useFirebaseEmulators ? "npm run worker:dev:emulators" : "npm run worker:dev"}</code>{useFirebaseEmulators ? " so it uses the same Firebase emulators as the app" : ""}.</p>}
+        <div className="d-flex gap-2">
+          <button className="btn btn-primary" onClick={() => setInitializationAttempt(attempt => attempt + 1)}>Retry</button>
+          <button className="btn btn-outline-secondary" onClick={() => useAppStore.getState().logout()}>Sign out</button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (initialization.onboarding || !activeChild) return (
+    <HashRouter>
+      <div className="container mt-4">
+        {isViewer
+          ? <div className="alert alert-info">No child has been added yet. Ask a family owner or editor to add one.</div>
+          : <ChildManager onboarding onContinue={() => setInitialization(current => ({ ...current, onboarding: false }))} />}
+        <InvitationGenerator />
+        <button className="btn btn-outline-secondary" onClick={() => useAppStore.getState().logout()}>Sign out</button>
+      </div>
+    </HashRouter>
+  );
 
   if (trackerLoadError) return (
     <div className="container mt-5" style={{ maxWidth: "600px" }}>
@@ -202,7 +338,7 @@ export default function App() {
     </div>
   );
 
-  if (loadingData) return  <HoldScreen2
+  if (loadingData || loadedTrackerChildId !== activeChild) return  <HoldScreen2
       title="Loading Your Data"
       subtitle="Fetching your latest progress, achievements and routines."
     />;
@@ -237,10 +373,15 @@ export default function App() {
         >
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/login" element={<Navigate to="/" replace />} />
+            <Route path="/local-registration" element={<Navigate to="/" replace />} />
+            <Route path="/invite/register" element={<Navigate to="/" replace />} />
             <Route path="/behaviour" element={<AddBehaviour />} />
             <Route path="/achievement" element={<AddAchievement />} />
             <Route path="/sports" element={<SportsClasses />} />
             <Route path="/rewards" element={<Rewards />} />
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/add-calendar" element={<CalendarSourcesPage />} />
 
             <Route element={<EditableRoutes />}>
             <Route path="/settings" element={<Settings />} />
@@ -251,6 +392,7 @@ export default function App() {
             <Route path="/settings/family" element={<FamilySettings />} />
             <Route path="/settings/child" element={<ChildManager />} />
             <Route path="/settings/bank" element={<BankAccountSettings />} />
+            <Route path="/settings/tester-invitations" element={<TesterInvitations />} />
 
             {import.meta.env.DEV && (
               <>
@@ -291,6 +433,7 @@ export default function App() {
           </Routes>
         </div>
       </div>
+      <FooterPublic />
     </HashRouter>
   );
 }

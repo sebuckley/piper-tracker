@@ -1,3 +1,4 @@
+import { workerFetch } from "../../utils/workerFetch";
 import { nanoid } from "nanoid";
 import { API_BASE } from "../../config/api";
 import { POCKET_MONEY_REWARD_ID, pocketMoneyReward } from "../../data/rewardsData";
@@ -275,7 +276,7 @@ export const createRewardsSlice = (set, get) => ({
 
     // Rewards picked from the global list are already approved
     if (!options.fromGlobal) {
-      fetch(`${API_BASE}/api/submit/reward`, {
+      workerFetch(`${API_BASE}/api/submit/reward`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

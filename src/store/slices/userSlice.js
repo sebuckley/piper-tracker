@@ -1,28 +1,29 @@
 // src/store/slices/createUserSlice.js
 
-import { nanoid } from "nanoid";
 import { db } from "../../hooks/firebaseConfig";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { DEFAULT_CURRENCY } from "../../utils/currency";
 import { getEffectiveRole } from "../../utils/devicePermissions";
+import { DATE_CATEGORIES } from "../../utils/dates";
 
 export const createUserSlice = (set, get) => ({
 
   // ---------------------------------------------------------
   // STATE
   // ---------------------------------------------------------
-  userProfile: {
-    uid: null,
-    email: "",
-    firstName: "",
-    lastName: "",
-    avatarUrl: "",
-    createdAt: null,
-    currency: DEFAULT_CURRENCY
-  },
+userProfile: {
+  uid: null,
+  email: "",
+  firstName: "",
+  lastName: "",
+  avatarUrl: "",
+  createdAt: null,
+  currency: DEFAULT_CURRENCY,
+  religion: null
+},
 
   userRole: null,             // owner | editor | viewer
+  adminProfile: null,         // { uid, isSuperAdmin }
   deviceRoleOverride: null,   // viewer | editor | null
   isChildDevice: false,
   effectiveRole: null,        // computed
@@ -30,17 +31,18 @@ export const createUserSlice = (set, get) => ({
   // ---------------------------------------------------------
   // NORMALIZERS
   // ---------------------------------------------------------
-  _normalizeProfile(profile) {
-    return {
-      uid: profile.uid ?? null,
-      email: profile.email ?? "",
-      firstName: profile.firstName ?? "",
-      lastName: profile.lastName ?? "",
-      avatarUrl: profile.avatarUrl ?? "",
-      createdAt: profile.createdAt ?? null,
-      currency: profile.currency || DEFAULT_CURRENCY
-    };
-  },
+_normalizeProfile(profile) {
+  return {
+    uid: profile.uid ?? null,
+    email: profile.email ?? "",
+    firstName: profile.firstName ?? "",
+    lastName: profile.lastName ?? "",
+    avatarUrl: profile.avatarUrl ?? "",
+    createdAt: profile.createdAt ?? null,
+    currency: profile.currency || DEFAULT_CURRENCY,
+    selectedDateCategories: profile.selectedDateCategories || [DATE_CATEGORIES.PUBLIC_HOLIDAY, DATE_CATEGORIES.FAMILY]
+  };
+},
 
   // ---------------------------------------------------------
   // INTERNAL: compute effective role
@@ -62,19 +64,20 @@ export const createUserSlice = (set, get) => ({
 
     const data = snap.data();
 
-    const userProfile = {
-      uid,
-      email: data.email || "",
-      firstName: data.firstName || "",
-      lastName: data.lastName || "",
-      avatarUrl: data.avatarUrl || "",
-      createdAt: data.createdAt || null,
-      currency: data.currency || DEFAULT_CURRENCY
-    };
+  const userProfile = {
+    uid,
+    email: data.email || "",
+    firstName: data.firstName || "",
+    lastName: data.lastName || "",
+    avatarUrl: data.avatarUrl || "",
+    createdAt: data.createdAt || null,
+    currency: data.currency || DEFAULT_CURRENCY,
+    selectedDateCategories: data.selectedDateCategories || [DATE_CATEGORIES.PUBLIC_HOLIDAY, DATE_CATEGORIES.FAMILY]
+  };
 
     const userRole = data.role || "owner";
 
-    set({ userProfile, userRole });
+    set({ userProfile, userRole, adminProfile: { uid, isSuperAdmin: data.Admin === "Super_admin" } });
     set({ effectiveRole: get().computeEffectiveRole() });
 
     // ❌ Removed: loadActiveChildOnLogin()
@@ -88,6 +91,8 @@ export const createUserSlice = (set, get) => ({
     const uid = get().userProfile.uid;
     if (!uid) return;
 
+    console.log("Updating user profile with:", updates);
+
     const updated = get()._normalizeProfile({
       ...get().userProfile,
       ...updates
@@ -97,25 +102,6 @@ export const createUserSlice = (set, get) => ({
     await updateDoc(userRef, updated);
 
     set({ userProfile: updated });
-  },
-
-  // ---------------------------------------------------------
-  // UPLOAD AVATAR
-  // ---------------------------------------------------------
-  uploadAvatar: async (uid, file) => {
-    if (!uid) return;
-
-    const storage = getStorage();
-    const avatarRef = ref(storage, `avatars/${uid}.jpg`);
-    await uploadBytes(avatarRef, file);
-    const url = await getDownloadURL(avatarRef);
-
-    const userRef = doc(db, "users", uid);
-    await updateDoc(userRef, { avatarUrl: url });
-
-    set(state => ({
-      userProfile: { ...state.userProfile, avatarUrl: url }
-    }));
   },
 
   // ---------------------------------------------------------

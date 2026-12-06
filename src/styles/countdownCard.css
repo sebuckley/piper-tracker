@@ -1,0 +1,232 @@
+
+.countdown-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--card-background, #ffffff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.countdown-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.countdown-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: #f3f0ff;
+  flex-shrink: 0;
+}
+
+.countdown-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.countdown-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-color, #222);
+}
+
+.countdown-subtitle {
+  font-size: 13px;
+  color: #888;
+  margin-top: 5px;
+}
+
+.countdown-number {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 55px;
+}
+
+.countdown-number span {
+  font-size: 50px;
+  font-weight: 700;
+  color: #7555d9;
+  line-height: 1;
+}
+
+.countdown-number small {
+  font-size: 10px;
+  font-weight: 600;
+  color: #888;
+  margin-top: 5px;
+  letter-spacing: 1px;
+}
+
+
+.countdown-card {
+  display: flex;
+  align-items: stretch;
+  min-height: 100px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.countdown-icon {
+  width: 110px;
+  min-width: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 35px;
+}
+
+.countdown-icon.has-image {
+  padding: 0;
+  overflow: hidden;
+}
+
+.countdown-card {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  min-height: 100px;
+  border-radius: 16px;
+}
+
+.countdown-image {
+  flex: 0 0 25%;
+  min-width: 80px;
+  max-width: 120px;
+
+  overflow: hidden;
+  background: #ffe8fc;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 12px;
+}
+
+.countdown-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.countdown-emoji {
+  font-size: clamp(2rem, 5vw, 3rem);
+  line-height: 1;
+}
+
+.countdown-content {
+  flex: 1;
+  padding: 12px;
+  min-width: 0;
+}
+
+
+.countdown-number {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.countdown-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+  justify-content: center;
+
+}
+
+.countdown-tag > span {
+
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #555;
+  background: #020260;
+  border-radius: 8px;
+
+}
+
+.countdown-actions {
+  display: flex;
+  gap: 8px;
+
+  justify-content: center;
+}
+
+.card-action {
+  width: 32px;
+  height: 32px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 8px;
+
+  background: transparent;
+
+  cursor: pointer;
+
+  color: #64748b;
+}
+
+.card-action:hover {
+  background: #f8fafc;
+  color: #b300ff;
+}
+
+.countdown-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.countdown-title {
+  font-weight: 600;
+  font-size: 20px;
+  color: #1f2a44;
+}
+
+.countdown-actions {
+  display: flex;
+  align-items: center;
+}
+
+.card-action {
+  border: none;
+  background: transparent;
+
+  color: #94a3b8;
+
+
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 8px;
+
+  cursor: pointer;
+}
+
+.card-action:hover {
+  background: #f3e8ff;
+  color: #b300ff;
+}
