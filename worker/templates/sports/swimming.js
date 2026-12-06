@@ -18,6 +18,12 @@ export const swimmingTemplates = [
       { id: "swim_gold", value: 10, label: "Gold" }
     ],
 
+    colours: {
+      primary: "#50a1f2",
+      secondary: "#fff"
+    },
+    icon: "🏊",
+
     uiLabels: {
       learnToSwim: {
         routineName: "Sequence",

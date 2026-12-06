@@ -50,6 +50,13 @@ export const martialArtsTemplates = [
       18: { min: 6, max: 10 }  // Black Belt (10th Dan)
     },
 
+    colours: {
+      primary: "#FF6347",
+      secondary: "#fff"
+    },
+    
+    icon: "🥋",
+
     uiLabels: {
       routineName: "Combination",
       routinePlural: "Combinations",

@@ -21,13 +21,6 @@ import CalendarWeek from "./CalendarWeek";
 import CalendarToday from "./CalendarDayView";
 import { holidayRanges, holidaysForDate } from "../utils/calendarDetails";
 
-const SPORT_COLOURS = {
-  football: "#1E90FF",
-  dancing: "#FF4500",
-  tennis: "#32CD32",
-  swimming: "#FFD700",
-  gymnastics: "#8A2BE2"
-};
 const EMPTY_EVENTS = [];
 const DEFAULT_DATE_CATEGORIES = [DATE_CATEGORIES.PUBLIC_HOLIDAY, DATE_CATEGORIES.FAMILY];
 
@@ -147,6 +140,7 @@ export default function CalendarPage({ dayOnly = false }) {
   const location = useLocation();
   const isViewer = useAppStore((s) => s.isViewer());
   const sports = useAppStore((s) => s.sportsClasses || EMPTY_EVENTS);
+  const sportTemplates = useAppStore((s) => s.defaultSports || EMPTY_EVENTS);
   const children = useAppStore((s) => s.children || EMPTY_EVENTS);
   const bankHolidays = useAppStore((s) => s.bankHolidays || EMPTY_EVENTS);
   const importedEvents = useAppStore((s) => s.importedEvents || EMPTY_EVENTS);
@@ -269,8 +263,9 @@ useEffect(() => {
 }, [loadImportedEvents, loadCustomEvents, loadBankHolidays, loadAttempt]);
 
   const calendarSportEvents = useMemo(() => {
-    return sports.flatMap((sport) =>
-      (sport.classSessions || [])
+    return sports.flatMap((sport) => {
+      const template = sportTemplates.find((item) => item.id === (sport.templateId || sport.id));
+      return (sport.classSessions || [])
         .filter(
           (session) => session.status === "live"
         )
@@ -299,13 +294,12 @@ useEffect(() => {
               session.duration || 60,
             categories: categoryNames,
             uiLabel: sport.uiLabels?.categoryName,
-            colour:
-              SPORT_COLOURS[sport.name] ||
-              "#b300ff"
+            icon: template?.icon || sport.icon,
+            colour: template?.colours?.primary || sport.colours?.primary || "#b300ff",
           };
-        })
-    );
-  }, [sports]);
+        });
+    });
+  }, [sports, sportTemplates]);
 
   // console.log(calendarSportEvents)
 

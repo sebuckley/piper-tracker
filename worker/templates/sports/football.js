@@ -34,12 +34,19 @@ export const footballTemplates = [
       11: { min: 6, max: 9 }   // U16
     },
 
+    colours: {
+      primary: "#1E90FF",
+      secondary: "#fff"
+    },
+    icon: "⚽",
+
     uiLabels: {
       routineName: "Drill",
       routinePlural: "Drills",
       categoryName: "Skill Group",
       categoryPlural: "Skill Groups"
     },
+
 
 
     categories: [

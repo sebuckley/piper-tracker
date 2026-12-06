@@ -26,6 +26,7 @@ export function flightDetails(item) {
 
 export function getCalendarTypeIcon(event) {
   const type = event.type || event.originalEventType || event.eventType;
+  if (type === "sport") return "🏅";
   return CHILD_EVENT_TYPES.find((entry) => entry.value === type)?.icon ||
     EVENT_TYPES.find((entry) => entry.value === type)?.icon;
 }

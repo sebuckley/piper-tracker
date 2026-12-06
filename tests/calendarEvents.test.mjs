@@ -368,6 +368,49 @@ test("week view keeps Easter when there is no family holiday and prefers a weeke
   assert.doesNotMatch(week, /Good Friday/);
 });
 
+test("calendar sports use template icons and colours in day and week views, with a generic fallback", () => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  while (["24-12", "25-12", "26-12", "31-12", "01-01"].includes(
+    `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}`
+  )) date.setDate(date.getDate() + 1);
+  const day = date.toLocaleDateString("en-GB", { weekday: "long" });
+  const noop = async () => {};
+  globalThis.__calendarTestState = {
+    children: [], bankHolidays: [], importedEvents: [], customEvents: [],
+    userProfile: { selectedDateCategories: [] },
+    loadImportedEvents: noop, loadCustomEvents: noop, loadBankHolidays: noop,
+    defaultSports: [{ id: "dancing", icon: "💃", colours: { primary: "#ff4500" } }],
+    sportsClasses: [
+      { id: "dance-instance", templateId: "dancing", name: "Dance", icon: "⚽",
+        colours: { primary: "#123456" }, classSessions: [{ id: "dance", status: "live", day, time: "09:00" }] },
+      { id: "custom", name: "Custom sport", classSessions: [{ id: "custom-session", status: "live", day, time: "10:00" }] },
+      { id: "local", name: "Local sport", icon: "🥋", colours: { primary: "#ff6347" },
+        classSessions: [{ id: "local-session", status: "live", day, time: "11:00" }] },
+    ],
+  };
+  try {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, {
+      initialEntries: [{ pathname: "/calendar", state: { selectedDate: date.getTime() } }],
+    }, createElement(CalendarPage)));
+    const [dayView, weekView] = html.split("Previous Week");
+    for (const view of [dayView, weekView]) {
+      assert.match(view, /💃/);
+      assert.match(view, /🏅/);
+      assert.match(view, /🥋/);
+      assert.doesNotMatch(view, /⚽/);
+      assert.match(view, /#ff4500/);
+      assert.match(view, /#b300ff/);
+      assert.match(view, /#ff6347/);
+    }
+    assert.match(dayView, /border-left:4px solid #ff4500/);
+    assert.match(dayView, /color:#ff4500">09:00/);
+    assert.match(weekView, /border-left-color:#ff4500/);
+  } finally {
+    delete globalThis.__calendarTestState;
+  }
+});
+
 test("week cards use the primary event icon and location, including on activity-only days", () => {
   const date = new Date(2027, 6, 27);
   const render = (events) => renderToStaticMarkup(createElement(CalendarWeek, {

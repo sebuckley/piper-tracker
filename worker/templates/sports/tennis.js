@@ -11,6 +11,12 @@ export const tennisTemplates = [
       { id: "tennis_performance", value: 4, label: "Performance" }
     ],
 
+    colours: {
+      primary: "#32CD32",
+      secondary: "#fff"
+    },
+    icon: "🎾",
+
     routineRules: {
       1: { min: 3, max: 5 },   // Beginner
       2: { min: 4, max: 6 },   // Improver

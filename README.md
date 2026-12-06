@@ -6,6 +6,14 @@ Use `btn app-btn-secondary` for secondary actions and add `btn-sm` for compact
 controls. Toggle buttons can use `aria-pressed` to show the selected state.
 The shared style is defined in `src/styles/buttons.css`.
 
+## Sport calendar appearance
+
+Calendar sport events use the icon and primary colour from their matching
+`GLOBAL_TEMPLATES` entry, falling back to the saved sport and then a generic
+medal and purple. Existing KV templates are not replaced by code defaults;
+pause template edits and preserve existing fields when updating their appearance.
+KV updates may take 60 seconds or longer to propagate.
+
 ## Device access
 
 Owners can rename devices and mark them as child devices in Settings → Device

@@ -38,6 +38,13 @@ export const gymnasticsTemplates = [
       13: { min: 10, max: 12 }  // Gold
     },
 
+    colours: {
+      primary: "#8A2BE2",
+      secondary: "#fff"
+    },
+
+    icon: "🤸",
+
     uiLabels: {
       routineName: "Routine",
       routinePlural: "Routines",

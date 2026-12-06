@@ -19,6 +19,13 @@ export const dancingTemplates = [
       4: { min: 10, max: 14 }   // Elite
     },
 
+    colours: {
+      primary: "#FF4500",
+      secondary: "#fff"
+    },
+
+    icon: "💃",
+    
     uiLabels: {
       routineName: "Routine",
       routinePlural: "Routines",

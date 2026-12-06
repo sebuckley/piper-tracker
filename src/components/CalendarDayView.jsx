@@ -42,6 +42,7 @@ function DayEventPager({ events, cruiseEvents, selectedDateCategories, today, da
   const renderEvent = (event, index) => {
     const theme = getTheme(event, selectedDateCategories);
     const isSport = !!event.sportName;
+    const colour = isSport ? event.colour || theme.header : theme.header;
     const isFlight = (event.type || event.originalEventType) === "flight";
     const icon = getCalendarTypeIcon(event) || (event.isAllDay ? theme.icon : null);
     const editAction = <CalendarItemEdit event={event} date={date} editableItems={editableItems} onEdit={onEdit} colour={"white"}/>;
@@ -129,7 +130,7 @@ function DayEventPager({ events, cruiseEvents, selectedDateCategories, today, da
           justifyContent: "center",
           background: "#fff",
           border: "1px solid #e5e7eb",
-          borderLeft: `4px solid ${theme.header}`,
+          borderLeft: `4px solid ${colour}`,
           borderRadius: "12px",
           boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
           overflowWrap: "anywhere",
@@ -145,7 +146,7 @@ function DayEventPager({ events, cruiseEvents, selectedDateCategories, today, da
           </div>
         </div>
         {isFlight ? <FlightDetails event={event} /> : (
-          <div style={{ fontWeight: 700, color: theme.header }}>
+          <div style={{ fontWeight: 700, color: colour }}>
             {event.source === "timeline" && !event.time ? "Time not set" : getEventTime(event)}
           </div>
         )}
