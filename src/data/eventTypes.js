@@ -10,6 +10,11 @@ export const EVENT_TYPES = [
     icon: "🚗",
   },
   {
+    value: "flight",
+    label: "Flight",
+    icon: "✈️",
+  },
+  {
     value: "travel",
     label: "Travel",
     icon: "✈️",

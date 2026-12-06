@@ -34,7 +34,9 @@ const DEFAULT_VISIBILITY = {
 export const createCalendarSyncSlice = (
   set,
   get
-) => ({
+) => {
+  let customEventsRevision = 0;
+  return ({
   // =========================================================
   // STATE
   // =========================================================
@@ -452,6 +454,7 @@ export const createCalendarSyncSlice = (
 
       if (!familyGroupId) return;
 
+      const revision = customEventsRevision;
       const snapshot =
         await getDocs(
           collection(
@@ -461,6 +464,8 @@ export const createCalendarSyncSlice = (
             "customEvents"
           )
         );
+
+      if (get().familyGroupId !== familyGroupId || revision !== customEventsRevision) return;
 
       const customEvents =
         snapshot.docs.map(
@@ -591,6 +596,8 @@ const event = {
         event
       );
 
+      customEventsRevision += 1;
+      if (get().familyGroupId !== familyGroupId) return;
       set((state) => ({
         customEvents: [
           ...state.customEvents,
@@ -611,7 +618,7 @@ const event = {
         !familyGroupId ||
         !eventId
       ) {
-        return;
+        throw new Error("Cannot update a calendar event without a family and event ID.");
       }
 
       await updateDoc(
@@ -625,6 +632,8 @@ const event = {
         updates
       );
 
+      customEventsRevision += 1;
+      if (get().familyGroupId !== familyGroupId) return;
       set((state) => ({
         customEvents:
           state.customEvents.map(
@@ -664,6 +673,8 @@ const event = {
         )
       );
 
+      customEventsRevision += 1;
+      if (get().familyGroupId !== familyGroupId) return;
       set((state) => ({
         customEvents:
           state.customEvents.filter(
@@ -785,6 +796,7 @@ const event = {
 
   clearCalendarSyncData:
     () => {
+      customEventsRevision += 1;
       set({
         customEvents: [],
         bankHolidays: [],
@@ -796,4 +808,5 @@ const event = {
           null
       });
     }
-});
+  });
+};

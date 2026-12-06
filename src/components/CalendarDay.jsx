@@ -1,276 +1,113 @@
-import {
-  DAY_THEMES,
-  getThemeType,
-} from "../utils/dates";
+import { DAY_THEMES, getThemeType } from "../utils/dates";
+import { flightDetails, getCalendarTypeIcon, getCruiseDayEvents } from "../utils/calendarDetails";
+import CalendarDayActions from "./CalendarDayActions";
+import { CalendarEventIcon, CalendarItemEdit, CruiseDayDetails } from "./CalendarEventDetails";
 
 export default function CalendarDay({
   day,
   primaryEvent = null,
-  secondaryEvents = [],
   onDateChange,
   selectedDateCategories = [],
+  onAdd,
+  onEdit,
+  editableItems = [],
 }) {
-    
-const resolvedThemeType =
-  primaryEvent
-    ? getThemeType(
-        primaryEvent,
-        selectedDateCategories
-      )
-    : "default";
-
-  console.log(primaryEvent);
-
-const theme =
-  DAY_THEMES[
-    resolvedThemeType
-  ] ||
-  DAY_THEMES.default;
+  const theme = DAY_THEMES[primaryEvent ? getThemeType(primaryEvent, selectedDateCategories) : "default"] || DAY_THEMES.default;
+  const summaryEvent = primaryEvent || day.items[0];
+  const summaryType = summaryEvent?.type || summaryEvent?.originalEventType;
+  const summaryIcon = summaryEvent ? getCalendarTypeIcon(summaryEvent) || theme.icon : theme.icon;
+  const summaryName = summaryEvent?.sportName || summaryEvent?.name;
+  const location = summaryEvent?.location || summaryEvent?.destination ||
+    (summaryType === "flight" ? flightDetails(summaryEvent).route : "");
+  const cruiseDays = getCruiseDayEvents(day.dayEvents || [], day.dateKey);
+  const mainCruise = cruiseDays.find((event) => event.id === primaryEvent?.id) || cruiseDays[0];
+  const otherCruises = cruiseDays.filter((event) => event !== mainCruise);
 
   return (
-<div
-  onClick={() => {
-    onDateChange?.(
-      new Date(day.date)
-    );
-  }}
-  style={{
-    background: theme.background,
-    border: `2px solid ${theme.border}`,
-    borderRadius: 16,
-    overflow: "hidden",
-    display: "flex",
-    flexDirection: "column",
-    minHeight: 500,
-    cursor: "pointer",
-    transition: "all 0.2s ease",
-  }}
->
-      <div
-        style={{
-          background:
-            theme.header,
-          color: "#fff",
-          padding: 12,
-          textAlign: "center",
-        }}
-      >
-        <div
-          style={{
-            fontWeight: 700,
-          }}
-        >
-          {day.name}
-        </div>
-
-        <div
-          style={{
-            opacity: 0.8,
-            fontSize: 14,
-          }}
-        >
-          {day.date.toLocaleDateString(
-            "en-GB",
-            {
-              day: "numeric",
-              month: "short",
-            }
-          )}
+    <div
+      className="calendar-week-day"
+      onClick={() => onDateChange?.(new Date(day.date))}
+      style={{ background: theme.background, border: `2px solid ${theme.border}` }}
+    >
+      <div className="calendar-week-day-header" style={{ background: theme.header }}>
+        <div style={{ fontWeight: 700 }}>{day.name}</div>
+        <div style={{ opacity: 0.8, fontSize: 14 }}>
+          {day.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
         </div>
       </div>
-
-      {primaryEvent && (
-        <div
-          style={{
-            padding: 14,
-            textAlign: "center",
-            borderBottom:
-              "1px solid rgba(0,0,0,0.08)",
-          }}
-        >
-          {theme.icon && (
-            <div
-              style={{
-                fontSize: "2rem",
-                marginBottom: 8,
-              }}
-            >
-              {theme.icon}
-            </div>
-          )}
-
-          <div
-            style={{
-              color: theme.text,
-              fontWeight: 700,
-              fontSize: "0.95rem",
-            }}
-          >
-            {primaryEvent.name}
-          </div>
-
-          {secondaryEvents.length >
-            0 && (
-            <div
-              style={{
-                marginTop: 6,
-                fontSize:
-                  "0.85rem",
-                color:
-                  "rgba(0,0,0,0.6)",
-              }}
-            >
-              {secondaryEvents.map((event) => (
-                <div key={event.id}>
-                  {event.name}
-                </div>
-              ))}
-            </div>
-          )}
+      <div className="calendar-week-summary">
+        <div className="calendar-week-summary-actions">
+          <CalendarDayActions date={day.date} onAdd={onAdd} />
         </div>
-      )}
+        <div className="calendar-week-icon-area">
+          {summaryEvent && <div className="calendar-week-icon"><CalendarEventIcon event={summaryEvent} fallback={summaryIcon} /></div>}
+        </div>
+        <div className="calendar-week-title-area" style={{ color: theme.text }}>
+          {summaryEvent && <span className="calendar-week-title" title={summaryName}>{summaryName}</span>}
+        </div>
+        <div className="calendar-week-summary-edit">
+          {summaryEvent && <CalendarItemEdit event={summaryEvent} date={day.date} editableItems={editableItems} onEdit={onEdit} />}
+        </div>
+        <div className="calendar-week-location-area">
+          {location && <div className="calendar-week-location" title={location} style={{ color: theme.text }}>{location}</div>}
+          {mainCruise && <CruiseDayDetails events={[mainCruise]} dateKey={day.dateKey} showEdit={false} />}
+        </div>
+      </div>
+      <div className="calendar-week-activities">
+        <CruiseDayDetails events={otherCruises} dateKey={day.dateKey} showEdit={false} />
+        {day.items.length === 0 ? (
+          <div className="calendar-week-empty">No activities</div>
+        ) : day.items.map((item, index) => {
+          const type = item.type || item.originalEventType;
+          const icon = getCalendarTypeIcon(item);
+          const time = type === "flight" ? flightDetails(item).time : item.time;
+          return (
+            <div key={item.id || `${item.name}-${index}`} className="calendar-week-activity"
+              style={{ borderLeftColor: item.colour || "#b300ff" }}>
+<div
+  className="calendar-week-activity-heading"
+  style={{
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: "2px",
+  }}
+>
+  <CalendarEventIcon event={item} fallback={icon} />
 
-      <div
-        style={{
-          flex: 1,
-          padding: 12,
-        }}
-      >
-        {day.items.length ===
-        0 ? (
-          <div
-            style={{
-              color:
-                "#94a3b8",
-            }}
-          >
-            No activities
-          </div>
-        ) : (
+  <div
+    title={item.sportName || item.name}
+    style={{
+      textAlign: "center",
+      fontSize: "0.75rem",
+      lineHeight: "1.1",
+      fontWeight: 600,
 
-            
-        
-          day.items.map(
-            (item) => (
-              <div
-                key={
-                  item.id ||
-                  `${item.name}-${item.time}`
-                }
-                style={{
-                  background:
-                    "#fff",
-                  border:
-                    "1px solid #e5e7eb",
-                  borderLeft:
-                    item.colour
-                      ? `4px solid ${item.colour}`
-                      : "4px solid #b300ff",
-                  borderRadius: 12,
-                  padding: 10,
-                  marginBottom: 10,
-                }}
-              >
-                {item.sportName ? (
-                  <>
-                    <div
-                      style={{
-                        fontWeight:
-                          700,
-                        color:
-                          "#1f2a44",
-                      }}
-                    >
-                      {
-                        item.sportName
-                      }
-                    </div>
+      display: "-webkit-box",
+      WebkitLineClamp: 2,
+      WebkitBoxOrient: "vertical",
 
-                    <div
-                      style={{
-                        fontWeight:
-                          600,
-                        color:
-                          item.colour ||
-                          "#b300ff",
-                      }}
-                    >
-                      {item.time}
-                    </div>
+      overflow: "hidden",
+      textOverflow: "ellipsis",
 
-                    <div>
-                      {
-                        item.clubName
-                      }
-                    </div>
+      maxHeight: "2.2em",
+      wordBreak: "break-word",
+    }}
+  >
+    {item.sportName || item.name}
+  </div>
 
-                    {item
-                      .categories
-                      ?.length >
-                      0 && (
-                      <div
-                        style={{
-                          marginTop: 4,
-                          fontSize:
-                            "0.8rem",
-                          color:
-                            "#64748b",
-                        }}
-                      >
-                        {item.categories.join(
-                          ", "
-                        )}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div
-                      style={{
-                        fontWeight:
-                          700,
-                        color:
-                          "#1f2a44",
-                      }}
-                    >
-                      {item.name}
-                    </div>
-
-                    {item.time && (
-                      <div
-                        style={{
-                          color:
-                            "#b300ff",
-                          fontWeight:
-                            600,
-                          marginTop: 4,
-                        }}
-                      >
-                        {item.time}
-                      </div>
-                    )}
-
-                    {item.description && (
-                      <div
-                        style={{
-                          marginTop: 4,
-                          fontSize:
-                            "0.85rem",
-                          color:
-                            "#64748b",
-                        }}
-                      >
-                        {
-                          item.description
-                        }
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )
-          )
-        )}
+  <CalendarItemEdit
+    event={item}
+    date={day.date}
+    editableItems={editableItems}
+    onEdit={onEdit}
+  />
+</div>
+              {time && <div className="calendar-week-activity-time" style={{ color: item.colour || "#b300ff" }}>{time}</div>}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

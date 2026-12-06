@@ -23,6 +23,7 @@ export default function EventTypeSelector({
             <button
               key={type.value}
               type="button"
+              aria-pressed={value === type.value}
               onClick={() =>
                 onChange(
                   type.value
@@ -31,8 +32,8 @@ export default function EventTypeSelector({
               className={
                 value ===
                 type.value
-                  ? "primary-button"
-                  : "secondary-button"
+                  ? "btn app-btn-primary"
+                  : "btn app-btn-secondary"
               }
             >
               {type.icon}{" "}

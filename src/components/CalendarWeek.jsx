@@ -11,7 +11,10 @@ export default function CalendarWeek({
   events = [],
   selectedDate,
   onDateChange,
-  selectedDateCategories = []
+  selectedDateCategories = [],
+  onAdd,
+  onEdit,
+  getEditableItems = () => [],
 }) {
 
 const weekDates = useMemo(() => {
@@ -147,16 +150,16 @@ const weekDates = useMemo(() => {
             getDisplayAllDayEvents(allDayEvents, selectedDateCategories);
 
           const primaryDayEvent =
-            sortedDayEvents[0] ||
+            sortedDayEvents.find((event) =>
+              getThemeType(event, selectedDateCategories) === "holiday" ||
+              (event.source === "custom" && ["holiday", "weekendAway"].includes(event.originalEventType))
+            ) || sortedDayEvents[0] ||
             null;
-
-          const secondaryDayEvents =
-            sortedDayEvents.slice(
-              1
-            );
 
           result[day.name] = {
             ...day,
+            dateKey: getDateKey(day.date),
+            dayEvents,
 
             items:
               activityEvents,
@@ -165,8 +168,6 @@ const weekDates = useMemo(() => {
               sortedDayEvents,
 
             primaryDayEvent,
-
-            secondaryDayEvents,
 
             themeType:
               primaryDayEvent
@@ -192,7 +193,7 @@ const weekDates = useMemo(() => {
 
   <button
     type="button"
-    className="btn"
+    className="btn app-btn-secondary"
     onClick={() => {
 
       const previousWeek =
@@ -217,13 +218,6 @@ const weekDates = useMemo(() => {
         previousWeek
       );
 
-    }}
-    style={{
-      border: "1px solid #d1d5db",
-      borderRadius: "10px",
-      background: "#fff",
-      color: "#1f2a44",
-      fontWeight: 600,
     }}
   >
     ← Previous Week
@@ -258,7 +252,7 @@ const weekDates = useMemo(() => {
 
   <button
     type="button"
-    className="btn"
+    className="btn app-btn-secondary"
     onClick={() => {
 
       const nextWeek =
@@ -283,13 +277,6 @@ const weekDates = useMemo(() => {
         nextWeek
       );
 
-    }}
-    style={{
-      border: "1px solid #d1d5db",
-      borderRadius: "10px",
-      background: "#fff",
-      color: "#1f2a44",
-      fontWeight: 600,
     }}
   >
     Next Week →
@@ -321,11 +308,11 @@ const weekDates = useMemo(() => {
                 primaryEvent={
                   day.primaryDayEvent
                 }
-                secondaryEvents={
-                  day.secondaryDayEvents
-                }
                 onDateChange={onDateChange}
                 selectedDateCategories={selectedDateCategories}
+                onAdd={onAdd}
+                onEdit={onEdit}
+                editableItems={getEditableItems(day.date)}
               />
             );
           }

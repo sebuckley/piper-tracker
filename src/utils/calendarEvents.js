@@ -322,6 +322,8 @@ function generateMultiDayEvents(
 
       source,
 
+      originalEventType: event.eventType,
+
       eventType:
         isAllDay ? "allDay" : "timed",
 
@@ -356,6 +358,47 @@ function generateMultiDayEvents(
   }
 
   return result;
+}
+
+function generateTimelineEvents(event) {
+  if (event.childEvents == null) return [];
+  if (!Array.isArray(event.childEvents)) {
+    console.warn("Cannot display trip timeline: invalid items.");
+    return [];
+  }
+
+  return event.childEvents.flatMap((item) => {
+    const date = parseCalendarDate(item?.date);
+    if (!item?.id || !date || Number.isNaN(date.getTime()) ||
+        (typeof item.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+          getDateKey(date) !== item.date)) {
+      console.warn("Cannot display trip timeline item: a valid date and identifier are required.");
+      return [];
+    }
+
+    return [{
+      id: JSON.stringify(["timeline", event.id, item.id]),
+      parentEventId: event.id,
+      childEventId: item.id,
+      type: item.type,
+      icon: item.icon,
+      image: item.image,
+      airline: item.airline,
+      flightNumber: item.flightNumber,
+      departureAirport: item.departureAirport,
+      arrivalAirport: item.arrivalAirport,
+      departureDateTime: item.departureDateTime,
+      arrivalDateTime: item.arrivalDateTime,
+      flightArrivalTime: item.flightArrivalTime,
+      date: date.toISOString(),
+      name: item.name?.trim() || item.label || "Activity",
+      description: item.description || "",
+      time: item.time || null,
+      source: "timeline",
+      eventType: "timed",
+      isAllDay: false,
+    }];
+  });
 }
 
 function inferSchoolHolidays(importedEvents, bankHolidays) {
@@ -545,7 +588,8 @@ customEvents.forEach(
       );
 
     events.push(
-      ...generated
+      ...generated,
+      ...generateTimelineEvents(event)
     );
 
   }
@@ -1016,6 +1060,8 @@ export function getDisplayAllDayEvents(events = [], dateCategories = []) {
     event.source === "bankHoliday" || event.categories?.includes("bankHoliday")
   );
   const names = new Set();
+  const nameKey = (event) => (event.name || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+  const customNames = new Set(sorted.filter((event) => event.source === "custom").map(nameKey).filter(Boolean));
 
   return sorted.filter((event) => {
     const categories = [
@@ -1030,7 +1076,9 @@ export function getDisplayAllDayEvents(events = [], dateCategories = []) {
       (event.inferred || /\b(?:holiday|half[\s-]*term|school (?:break|closed))\b/i.test(name));
     if (hasBankHoliday && schoolClosure) return false;
 
-    const key = name.toLocaleLowerCase().replace(/\s+/g, " ");
+    const key = nameKey(event);
+    if (event.source === "custom") return true;
+    if (key && customNames.has(key)) return false;
     if (key && names.has(key)) return false;
     if (key) names.add(key);
     return true;

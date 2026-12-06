@@ -20,6 +20,8 @@ import ChildEventBuilder
 
 import { EVENT_TYPES } from "../../data/eventTypes";
 import { getDateKey, normaliseDate } from "../../utils/dates";
+import { calendarDateKey, clampCalendarDate } from "../../utils/calendarDetails";
+import FlightFields from "./FlightFields";
 
 function formDate(value) {
   if (!value) return "";
@@ -71,6 +73,8 @@ const DEFAULT_FORM = {
   visibilityWhen: "always",
 
   categories: [],
+  isCruise: false,
+  cruiseDays: {},
 };
 
 
@@ -81,6 +85,10 @@ export default function EventForm({
   isOpen = true,
   onClose,
   onSave,
+  initialDate = "",
+  holiday = null,
+  holidayMissing = false,
+  selectedChildId = null,
 }) {
 
   console.log(event)
@@ -90,11 +98,13 @@ export default function EventForm({
       (state) =>
         state.addEvent
     );
+  const customEvents = useAppStore((state) => state.customEvents || []);
 
   const [saving, setSaving] =
     useState(false);
   const [saveError, setSaveError] =
     useState("");
+  const [cruiseDate, setCruiseDate] = useState(initialDate || formDate(event?.startDate || event?.date));
 
 const [childEvents,
   setChildEvents] =
@@ -111,15 +121,28 @@ const [form, setForm] =
           eventType: EVENT_TYPES.some((type) => type.value === event.eventType)
             ? event.eventType
             : EVENT_TYPES.find((type) => event.categories?.includes(type.value))?.value || "other",
-          date: formDate(event.date),
-          startDate: formDate(event.startDate || event.date),
-          endDate: formDate(event.endDate),
-          departureDate: formDate(event.departureDate),
-          allDay: event.allDay ?? !event.duration,
+          date: clampCalendarDate(formDate(event.date), holiday?.startDate, holiday?.endDate),
+          startDate: clampCalendarDate(formDate(event.startDate || event.date), holiday?.startDate, holiday?.endDate),
+          endDate: clampCalendarDate(formDate(event.endDate), holiday?.startDate, holiday?.endDate),
+          departureDate: clampCalendarDate(formDate(event.departureDate), holiday?.startDate, holiday?.endDate),
+          departureDateTime: event.departureDateTime && holiday
+            ? `${clampCalendarDate(event.departureDateTime.slice(0, 10), holiday.startDate, holiday.endDate)}${event.departureDateTime.slice(10)}`
+            : event.departureDateTime || "",
+          arrivalDateTime: event.arrivalDateTime && holiday
+            ? `${clampCalendarDate(event.arrivalDateTime.slice(0, 10), holiday.startDate, holiday.endDate)}${event.arrivalDateTime.slice(10)}`
+            : event.arrivalDateTime || "",
+          ...(event.flightDepartureDate && holiday ? {
+            flightDepartureDate: clampCalendarDate(event.flightDepartureDate, holiday.startDate, holiday.endDate),
+          } : {}),
+          ...(event.flightArrivalDate && holiday ? {
+            flightArrivalDate: clampCalendarDate(event.flightArrivalDate, holiday.startDate, holiday.endDate),
+          } : {}),
+          allDay: event.isAllDay ?? event.allDay ?? !event.duration,
           time: event.time ?? DEFAULT_FORM.time,
           duration: event.duration ?? DEFAULT_FORM.duration,
         }
-      : DEFAULT_FORM
+      : { ...DEFAULT_FORM, date: initialDate, startDate: initialDate, departureDate: initialDate,
+          holidayLink: holiday ? { key: holiday.key, name: holiday.name } : null }
   );
 
   const updateField =
@@ -128,14 +151,25 @@ const [form, setForm] =
       value
     ) => {
 
-      setForm(
-        (current) => ({
+      setForm((current) => {
+        let adjusted = value;
+        if (holiday && ["flightDepartureDate", "flightArrivalDate"].includes(field)) {
+          adjusted = clampCalendarDate(value, holiday.startDate, holiday.endDate);
+        }
+        if (holiday && ["date", "startDate", "endDate", "departureDate", "arrivalDate"].includes(field)) {
+          adjusted = clampCalendarDate(value, holiday.startDate, holiday.endDate);
+        }
+        if (holiday && value && ["departureDateTime", "arrivalDateTime"].includes(field)) {
+          adjusted = `${clampCalendarDate(value.slice(0, 10), holiday.startDate, holiday.endDate)}${value.slice(10)}`;
+        }
+        return {
           ...current,
-
-          [field]:
-            value,
-        })
-      );
+          [field]: adjusted,
+          ...(field === "flightDepartureDate" ? { date: adjusted } : {}),
+          ...(field === "flightDepartureTime" ? { time: adjusted } : {}),
+          ...(field === "departureDateTime" && adjusted ? { date: adjusted.slice(0, 10), time: adjusted.slice(11, 16) } : {}),
+        };
+      });
 
     };
 
@@ -158,7 +192,7 @@ const [form, setForm] =
       "sport",
     ].includes(
       form.eventType
-    ) || (!isTrip && !isTravel && !form.allDay);
+    ) || form.eventType === "flight" || (!isTrip && !isTravel && !form.allDay);
 
   const resetForm =
     () => {
@@ -230,6 +264,11 @@ const [form, setForm] =
         return;
       }
 
+      if (holidayMissing) {
+        setSaveError("The linked holiday is no longer available. Reload the calendar before editing this event.");
+        return;
+      }
+
       const start = isTrip
         ? form.startDate
         : isTravel
@@ -248,6 +287,43 @@ const [form, setForm] =
       if (isTimedEvent && (!Number.isInteger(Number(form.duration)) ||
           Number(form.duration) <= 0 || Number(form.duration) >= 1440)) {
         setSaveError("Duration must be between 1 and 1439 minutes.");
+        return;
+      }
+
+      if ((isTrip || isTravel) && childEvents.some((child) => !formDate(child.date))) {
+        setSaveError("Enter a date for each trip timeline item.");
+        return;
+      }
+
+      const tripEnd = form.endDate || form.startDate;
+      if (isTrip && event?.id) {
+        const key = JSON.stringify(["custom", event.sourceId || "", event.id]);
+        const outside = customEvents.filter((item) => item.holidayLink?.key === key).some((item) => {
+          const dates = [item.startDate || item.date, item.endDate, item.departureDateTime, item.arrivalDateTime,
+            item.flightDepartureDate, item.flightArrivalDate,
+            ...(item.childEvents || []).flatMap((child) => [child.date, child.departureDateTime, child.arrivalDateTime,
+              child.flightDepartureDate, child.flightArrivalDate])]
+            .filter(Boolean).map((value) => typeof value === "string" && value.includes("T") && /^\d{4}-\d{2}-\d{2}T/.test(value) && value.length === 16
+              ? value.slice(0, 10) : calendarDateKey(value));
+          return dates.some((date) => date < form.startDate || date > tripEnd);
+        });
+        if (outside) {
+          setSaveError("Move linked events into the new holiday dates before changing the holiday range.");
+          return;
+        }
+      }
+      if (isTrip && Object.keys(form.cruiseDays || {}).some((date) => date < form.startDate || date > tripEnd)) {
+        setSaveError("Cruise day details must be within the holiday dates. Update those details before changing the range.");
+        return;
+      }
+
+      const childStart = isTrip ? form.startDate : holiday?.startDate;
+      const childEnd = isTrip ? tripEnd : holiday?.endDate;
+      if (childStart && childEnd && childEvents.some((child) =>
+        [formDate(child.date), child.departureDateTime?.slice(0, 10), child.arrivalDateTime?.slice(0, 10),
+          child.flightDepartureDate, child.flightArrivalDate]
+          .filter(Boolean).some((date) => date < childStart || date > childEnd))) {
+        setSaveError("Move each trip timeline item and flight date into the holiday dates before saving.");
         return;
       }
 
@@ -271,9 +347,14 @@ const [form, setForm] =
         startDate: isTrip ? form.startDate : "",
         endDate: isTimedEvent || isTravel ? "" : form.endDate,
         allDay: !isTimedEvent,
+        isAllDay: !isTimedEvent,
         duration: isTimedEvent ? Number(form.duration) : null,
+        ...(form.eventType === "flight" ? {
+          time: form.flightDepartureTime ?? (form.departureDateTime?.slice(11, 16) || event?.time || ""),
+        } : {}),
 
         childEvents,
+        type: form.eventType === "flight" ? "flight" : null,
 
         categories: [
             ...new Set([
@@ -384,6 +465,9 @@ const formContent = (
         events.
       </p>
 
+      {holiday && <p>Linked holiday: {holiday.name} ({holiday.startDate} – {holiday.endDate})</p>}
+      {holidayMissing && <p role="alert">The linked holiday is no longer available. Reload the calendar before editing this event.</p>}
+
       <EventTypeSelector
         value={
           form.eventType
@@ -410,12 +494,46 @@ const formContent = (
           />
 
           {isTrip && (
+            <>
             <TripDetailsSection
               form={form}
               updateField={
                 updateField
               }
             />
+            {form.isCruise && (
+              <div className="mt-3">
+                <h5>Cruise day details</h5>
+                <label>Date
+                  <input type="date" className="form-control" value={cruiseDate}
+                    min={form.startDate || undefined} max={form.endDate || form.startDate || undefined}
+                    onChange={(e) => setCruiseDate(clampCalendarDate(e.target.value, form.startDate, form.endDate || form.startDate))} />
+                </label>
+                {cruiseDate && (
+                  <>
+                    <label className="d-block mt-2">
+                      <input type="checkbox" checked={!!form.cruiseDays?.[cruiseDate]?.isSeaDay}
+                        onChange={(e) => updateField("cruiseDays", {
+                          ...form.cruiseDays, [cruiseDate]: { port: e.target.checked ? "" : (form.cruiseDays?.[cruiseDate]?.port || ""), isSeaDay: e.target.checked },
+                        })} />{" "}At sea
+                    </label>
+                    <label>Port
+                      <input className="form-control" value={form.cruiseDays?.[cruiseDate]?.port || ""}
+                        disabled={!!form.cruiseDays?.[cruiseDate]?.isSeaDay}
+                        onChange={(e) => updateField("cruiseDays", {
+                          ...form.cruiseDays, [cruiseDate]: { port: e.target.value, isSeaDay: false },
+                        })} />
+                    </label>
+                    <button type="button" className="btn btn-sm app-btn-secondary ms-2" onClick={() => {
+                      const days = { ...form.cruiseDays };
+                      delete days[cruiseDate];
+                      updateField("cruiseDays", days);
+                    }}>Clear day details</button>
+                  </>
+                )}
+              </div>
+            )}
+            </>
           )}
 
           {isTravel && (
@@ -427,8 +545,13 @@ const formContent = (
             />
           )}
 
+          {form.eventType === "flight" && (
+            <div className="mt-3"><FlightFields flight={form} updateField={updateField}
+              minDate={holiday?.startDate} maxDate={holiday?.endDate} /></div>
+          )}
+
           {!isTrip &&
-          !isTravel && (
+          !isTravel && form.eventType !== "flight" && (
             <div
               style={{
                 marginTop: 24,
@@ -440,6 +563,8 @@ const formContent = (
 
               <input
                 type="date"
+                min={holiday?.startDate}
+                max={holiday?.endDate}
                 className="form-control"
                 value={
                   form.date
@@ -460,6 +585,8 @@ const formContent = (
                   </label>
                   <input
                     type="date"
+                    min={holiday?.startDate}
+                    max={holiday?.endDate}
                     className="form-control"
                     value={form.endDate}
                     onChange={(e) => updateField("endDate", e.target.value)}
@@ -479,7 +606,7 @@ const formContent = (
             </div>
           )}
 
-          {isTimedEvent && (
+          {isTimedEvent && form.eventType !== "flight" && (
             <div
               className="row g-3 mt-2"
             >
@@ -542,6 +669,10 @@ const formContent = (
               setChildEvents={
                 setChildEvents
               }
+              minDate={isTrip ? form.startDate : holiday?.startDate}
+              maxDate={isTrip ? (form.endDate || form.startDate) : holiday?.endDate}
+              selectedChildId={selectedChildId}
+              defaultDate={isTrip ? clampCalendarDate(initialDate || form.startDate, form.startDate, form.endDate || form.startDate) : initialDate}
             />
           )}
 
@@ -555,7 +686,7 @@ const formContent = (
         {saveError && <p role="alert">{saveError}</p>}
         <button
           type="button"
-          className="secondary-button"
+          className="btn app-btn-secondary"
             onClick={() => {
 
             resetForm();
@@ -569,7 +700,7 @@ const formContent = (
 
         <button
           type="button"
-          className="primary-button"
+          className="btn app-btn-primary"
           onClick={
             handleSave
           }

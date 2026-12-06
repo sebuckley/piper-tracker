@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { getDateKey, getTheme } from "../utils/dates";
 import { getDisplayAllDayEvents, getEventCountdownDays } from "../utils/calendarEvents";
+import { getCalendarTypeIcon } from "../utils/calendarDetails";
+import CalendarDayActions from "./CalendarDayActions";
+import { CalendarEventIcon, CalendarItemEdit, CruiseDayDetails, FlightDetails } from "./CalendarEventDetails";
 
 const EVENTS_PER_PAGE = 3;
 
@@ -20,92 +23,194 @@ function getEventTime(event) {
   return "23:59";
 }
 
-function DayEventPager({ events, selectedDateCategories, today }) {
+function getCountdownLabel(event, today) {
+  const daysUntil = getEventCountdownDays(event, today);
+  if (event.sportName || !(event.visibility?.countdowns || event.numberOfDaysUntil != null) ||
+      daysUntil == null || daysUntil < 0) return null;
+  return daysUntil === 0 ? "Today" : `${daysUntil} ${daysUntil === 1 ? "day" : "days"} remaining`;
+}
+
+function DayEventPager({ events, cruiseEvents, selectedDateCategories, today, date, editableItems, onEdit }) {
   const [page, setPage] = useState(0);
   const pageCount = Math.ceil(events.length / EVENTS_PER_PAGE);
   const currentPage = Math.min(page, Math.max(pageCount - 1, 0));
   const firstIndex = currentPage * EVENTS_PER_PAGE;
   const visibleEvents = events.slice(firstIndex, firstIndex + EVENTS_PER_PAGE);
+  const allDayEvents = visibleEvents.filter((event) => event.isAllDay);
+  const timedEvents = visibleEvents.filter((event) => !event.isAllDay);
 
-  if (!events.length) {
-    return <p style={{ margin: 0, color: "#64748b" }}>No activities or events scheduled.</p>;
-  }
+  const renderEvent = (event, index) => {
+    const theme = getTheme(event, selectedDateCategories);
+    const isSport = !!event.sportName;
+    const isFlight = (event.type || event.originalEventType) === "flight";
+    const icon = getCalendarTypeIcon(event) || (event.isAllDay ? theme.icon : null);
+    const editAction = <CalendarItemEdit event={event} date={date} editableItems={editableItems} onEdit={onEdit} colour={"white"}/>;
+    return event.isAllDay ? (
+<div
+  key={event.id || index}
+  className="calendar-event-card"
+  style={{
+    background: theme.header,
+    color: "#fff",
+    borderRadius: "12px",
+    padding: "8px",
+    fontWeight: 700,
+  }}
+>
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns: "24px 1fr 24px",
+      gap: "8px",
+      alignItems: "center",
+      width: "100%",
+    }}
+  >
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+      }}
+    >
+      <CalendarEventIcon event={event} fallback={icon} />
+    </div>
+
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        textAlign: "center",
+        minWidth: 0,
+      }}
+    >
+      <span
+        style={{
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          width: "100%",
+        }}
+      >
+        {event.name}
+      </span>
+
+      <span
+        style={{
+          fontSize: "0.85rem",
+          opacity: 0.9,
+        }}
+      >
+        All Day
+      </span>
+    </div>
+
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+
+      }}
+    >
+      {editAction}
+    </div>
+  </div>
+</div>
+    ) : (
+      <div
+        key={event.id || index}
+        className="calendar-event-card"
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          background: "#fff",
+          border: "1px solid #e5e7eb",
+          borderLeft: `4px solid ${theme.header}`,
+          borderRadius: "12px",
+          boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+          overflowWrap: "anywhere",
+        }}
+      >
+        <div className="calendar-day-card-heading" style={{ fontWeight: 700, color: "#1f2a44", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px" }}>
+          <div style={{ fontSize: "28px", lineHeight: 1 }}>
+            <CalendarEventIcon event={event} fallback={icon} />
+          </div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", width: "100%" }}>
+            <span>{isSport ? event.sportName : event.name}</span>
+            {editAction}
+          </div>
+        </div>
+        {isFlight ? <FlightDetails event={event} /> : (
+          <div style={{ fontWeight: 700, color: theme.header }}>
+            {event.source === "timeline" && !event.time ? "Time not set" : getEventTime(event)}
+          </div>
+        )}
+        {isSport && <div style={{ color: "#64748b" }}>{event.clubName}</div>}
+        {!isSport && event.description && (
+          <div style={{ color: "#64748b", marginTop: "4px", overflowWrap: "anywhere" }}>{event.description}</div>
+        )}
+        {!!event.categories?.length && (
+          <small style={{ color: "#94a3b8", display: "block", marginTop: "4px" }}>
+            {event.categories.join(" • ")}
+          </small>
+        )}
+      </div>
+    );
+  };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "8px", flex: 1 }}>
-      <div aria-live="polite" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "8px", alignItems: "stretch" }}>
+    <div className="calendar-day-content">
+      <div aria-live="polite" className="calendar-event-rows">
+        <div className="calendar-all-day-section">
+          {allDayEvents.length > 0 && (
+            <div className={`calendar-event-grid calendar-all-day-grid${allDayEvents.length === 1 ? " calendar-all-day-grid--single" : ""}`}
+              style={{ "--calendar-columns": allDayEvents.length }}>
+              {allDayEvents.map(renderEvent)}
+            </div>
+          )}
+        </div>
+        <div className="calendar-cruise-section">
+          <CruiseDayDetails events={cruiseEvents} dateKey={getDateKey(date)} date={date}
+            editableItems={editableItems} onEdit={onEdit} />
+        </div>
+        <div className="calendar-activities-section">
+          {timedEvents.length > 0 && (
+            <div className="calendar-event-grid calendar-timed-grid">
+              {timedEvents.map(renderEvent)}
+            </div>
+          )}
+          {!events.length && <p style={{ margin: 0, color: "#64748b" }}>No activities or events scheduled.</p>}
+        </div>
+      </div>
+      <div className="calendar-countdowns-section">
         {visibleEvents.map((event, index) => {
-          const theme = getTheme(event, selectedDateCategories);
-          const isSport = !!event.sportName;
-          const daysUntil = getEventCountdownDays(event, today);
-          const countdownLabel = !isSport && (event.visibility?.countdowns || event.numberOfDaysUntil != null) &&
-            daysUntil != null && daysUntil >= 0
-            ? daysUntil === 0 ? "Today" : `${daysUntil} ${daysUntil === 1 ? "day" : "days"} remaining`
-            : null;
-          return event.isAllDay ? (
-          <div
-            key={index}
-            style={{
-              background: theme.header,
-              color: "#fff",
-              padding: "10px 12px",
-              borderRadius: "12px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "4px",
-              fontWeight: 700,
-            }}
-          >
-            <span style={{ overflowWrap: "anywhere", minWidth: 0 }}>{theme.icon && <span style={{ marginRight: "8px" }}>{theme.icon}</span>}{event.name}</span>
-            <span style={{ fontSize: "0.85rem" }}>All Day</span>
-            {countdownLabel && <span style={{ fontSize: "0.85rem" }}>{countdownLabel}</span>}
-          </div>
-        ) : (
-          <div
-            key={index}
-            style={{
-              background: "#fff",
-              border: "1px solid #e5e7eb",
-              borderLeft: `4px solid ${theme.header}`,
-              borderRadius: "12px",
-              padding: "10px 12px",
-              boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-              overflowWrap: "anywhere",
-            }}
-          >
-            <div style={{ fontWeight: 700, color: theme.header }}>{getEventTime(event)}</div>
-            <div style={{ fontWeight: 700, color: "#1f2a44" }}>{isSport ? event.sportName : event.name}</div>
-            {isSport && <div style={{ color: "#64748b" }}>{event.clubName}</div>}
-            {!isSport && event.description && (
-              <div style={{ color: "#64748b", marginTop: "4px", overflowWrap: "anywhere" }}>{event.description}</div>
-            )}
-            {!!event.categories?.length && (
-              <small style={{ color: "#94a3b8", display: "block", marginTop: "4px" }}>
-                {event.categories.join(" • ")}
-              </small>
-            )}
-            {countdownLabel && (
-              <div style={{ color: theme.header, fontWeight: 600, marginTop: "4px" }}>
-                {countdownLabel}
-              </div>
-            )}
-          </div>
+          const label = getCountdownLabel(event, today);
+          return label && (
+            <div key={index} style={{ color: getTheme(event, selectedDateCategories).header, fontWeight: 600 }}>
+              {event.name}: <span>{label}</span>
+            </div>
           );
         })}
       </div>
-      {pageCount > 1 && (
-        <nav aria-label="Day events" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginTop: "auto" }}>
-          <button type="button" className="btn btn-sm btn-outline-secondary" aria-label="Previous events" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
-            Previous
-          </button>
-          <span aria-live="polite">
-            {firstIndex + 1}{visibleEvents.length > 1 && `–${firstIndex + visibleEvents.length}`} of {events.length}
-          </span>
-          <button type="button" className="btn btn-sm btn-outline-secondary" aria-label="Next events" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>
-            Next
-          </button>
-        </nav>
-      )}
+      <div className="calendar-pagination-section">
+        {pageCount > 1 && (
+          <nav aria-label="Day events" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+            <button type="button" className="btn btn-sm app-btn-secondary" aria-label="Previous events" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>
+              Previous
+            </button>
+            <span aria-live="polite">
+              {firstIndex + 1}{visibleEvents.length > 1 && `–${firstIndex + visibleEvents.length}`} of {events.length}
+            </span>
+            <button type="button" className="btn btn-sm app-btn-secondary" aria-label="Next events" disabled={currentPage === pageCount - 1} onClick={() => setPage(currentPage + 1)}>
+              Next
+            </button>
+          </nav>
+        )}
+      </div>
     </div>
   );
 }
@@ -115,7 +220,10 @@ export default function CalendarToday({
   selectedDate,
   onDateChange,
   selectedDateCategories = [],
-  today = new Date()
+  today = new Date(),
+  onAdd,
+  onEdit,
+  editableItems = [],
 }) {
   const selectedDateKey = getDateKey(selectedDate);
   const todaysEvents = events.filter((event) => getDateKey(event.date) === selectedDateKey);
@@ -152,16 +260,16 @@ export default function CalendarToday({
       }}
     >
       <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-        <button type="button" className="btn btn-sm btn-outline-secondary" aria-label="Previous day" onClick={() => changeDay(-1)}>← Previous</button>
-        <button type="button" className="btn btn-sm" style={{ background: "#b300ff", color: "#fff" }} onClick={() => {
+        <button type="button" className="btn btn-sm app-btn-secondary" aria-label="Previous day" onClick={() => changeDay(-1)}>← Previous</button>
+        <button type="button" className="btn btn-sm app-btn-primary" onClick={() => {
           const today = new Date();
           today.setHours(0, 0, 0, 0);
           onDateChange(today);
         }}>Today</button>
-        <button type="button" className="btn btn-sm btn-outline-secondary" aria-label="Next day" onClick={() => changeDay(1)}>Next →</button>
+        <button type="button" className="btn btn-sm app-btn-secondary" aria-label="Next day" onClick={() => changeDay(1)}>Next →</button>
       </div>
 
-      <div style={{ color: "#b300ff", fontSize: "0.85rem", fontWeight: 700, textTransform: "uppercase" }}>
+      <div style={{ color: "#b300ff", fontSize: "0.85rem", fontWeight: 700, textTransform: "uppercase", textAlign: "center" }}>
         Selected Day
       </div>
       <h4 style={{ color: "#1f2a44", fontSize: "1.1rem", margin: "4px 0 12px", textAlign: "center" }}>
@@ -170,11 +278,16 @@ export default function CalendarToday({
         })}
       </h4>
 
+      <CalendarDayActions date={selectedDate} onAdd={onAdd} />
       <DayEventPager
         key={selectedDateKey}
         events={[...allDayEvents, ...timedEvents]}
+        cruiseEvents={todaysEvents}
         selectedDateCategories={selectedDateCategories}
         today={today}
+        date={selectedDate}
+        editableItems={editableItems}
+        onEdit={onEdit}
       />
     </div>
   );

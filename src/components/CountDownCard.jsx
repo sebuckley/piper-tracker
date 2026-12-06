@@ -6,7 +6,7 @@ import CogIcon from "./reusable/icons/cog";
 import { useAppStore } from "../store/useAppStore";
 import { getNumberOfDaysUntilDate } from "../utils/dates";
 
-const CountdownCard = ({ date }) => {
+const CountdownCard = ({ date, holidays = [], onAddHoliday }) => {
 
   const isBirthday = date.dateType === "birthday";
   const days = date.numberOfDaysUntil;
@@ -15,6 +15,9 @@ const CountdownCard = ({ date }) => {
   const [editError, setEditError] = useState("");
   const customEvents = useAppStore((state) => state.customEvents);
   const updateCustomEvent = useAppStore((state) => state.updateCustomEvent);
+  const isViewer = useAppStore((state) => state.isViewer());
+  const holiday = holidays.find((item) => item.source === date.source &&
+    item.id === (date.originalEventId || date.id) && item.sourceId === (date.sourceId || ""));
 
   return (
 
@@ -44,8 +47,10 @@ const CountdownCard = ({ date }) => {
       : date.name}
   </div>
 
-  {date.sourceType === "custom" && (
+  {!isViewer && (holiday || date.sourceType === "custom") && (
     <div className="countdown-actions">
+      {holiday && onAddHoliday && <button type="button" className="card-action" aria-label="Add event to holiday" title="Add event to holiday" onClick={() => onAddHoliday(holiday)}>+</button>}
+      {date.sourceType === "custom" && (
       <button
         className="card-action"
         onClick={() => {
@@ -65,6 +70,7 @@ const CountdownCard = ({ date }) => {
       >
         <CogIcon size={16} color="currentColor" />
       </button>
+      )}
     </div>
   )}
 
@@ -99,10 +105,12 @@ const CountdownCard = ({ date }) => {
 
   {editError && <p role="alert">{editError}</p>}
 
-  {editingDate && (
+  {!isViewer && editingDate && (
     <EventForm
       mode="edit"
       event={editingDate}
+      holiday={holidays.find((holiday) => holiday.key === editingDate.holidayLink?.key) || null}
+      holidayMissing={!!editingDate.holidayLink?.key && !holidays.some((holiday) => holiday.key === editingDate.holidayLink.key)}
       onClose={() => setEditingDate(null)}
       onSave={async (updates) => {
         const days = getNumberOfDaysUntilDate(updates.date);

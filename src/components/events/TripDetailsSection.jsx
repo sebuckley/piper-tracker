@@ -22,6 +22,17 @@ export default function TripDetailsSection({
       >
         <div>
           <label>
+            <input
+              type="checkbox"
+              checked={!!form.isCruise}
+              onChange={(e) => updateField("isCruise", e.target.checked)}
+            />{" "}
+            This holiday is a cruise
+          </label>
+        </div>
+
+        <div>
+          <label>
             Destination
           </label>
 

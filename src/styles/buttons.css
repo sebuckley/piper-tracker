@@ -1,3 +1,26 @@
+.btn.app-btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: #b300ff;
+  --bs-btn-border-color: #b300ff;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #9200d1;
+  --bs-btn-hover-border-color: #9200d1;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #7900ad;
+  --bs-btn-active-border-color: #7900ad;
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: #b300ff;
+  --bs-btn-disabled-border-color: #b300ff;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.btn.app-btn-primary:focus-visible {
+  outline: 3px solid #8123a5;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 .btn.app-btn-secondary {
   --bs-btn-color: #70228f;
   --bs-btn-bg: #faf4ff;

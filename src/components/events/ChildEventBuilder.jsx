@@ -7,6 +7,10 @@ import {
 export default function ChildEventBuilder({
   childEvents,
   setChildEvents,
+  minDate,
+  maxDate,
+  selectedChildId,
+  defaultDate = "",
 }) {
 
   const addChild =
@@ -35,7 +39,7 @@ export default function ChildEventBuilder({
             description:
               "",
 
-            date: "",
+            date: defaultDate,
 
             time: "",
           },
@@ -74,7 +78,7 @@ const updateChild =
               ? {
                   ...item,
 
-                  value,
+                  [field]: value,
                 }
               : item
         )
@@ -115,7 +119,7 @@ const updateChild =
                 type.value
               }
               type="button"
-              className="btn btn-outline-secondary"
+              className="btn app-btn-secondary"
               onClick={() =>
                 addChild(
                   type
@@ -140,6 +144,9 @@ const updateChild =
             onRemove={
               removeChild
             }
+            minDate={minDate}
+            maxDate={maxDate}
+            selected={child.id === selectedChildId}
           />
         )
       )}

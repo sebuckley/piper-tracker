@@ -19,6 +19,7 @@ import EventForm from "./events/EventForm";
 import ToggleSwitch from "./reusable/ToggleSwitch";
 import CalendarWeek from "./CalendarWeek";
 import CalendarToday from "./CalendarDayView";
+import { holidayRanges, holidaysForDate } from "../utils/calendarDetails";
 
 const SPORT_COLOURS = {
   football: "#1E90FF",
@@ -144,6 +145,7 @@ function mergeDuplicateEvents(events) {
 
 export default function CalendarPage({ dayOnly = false }) {
   const location = useLocation();
+  const isViewer = useAppStore((s) => s.isViewer());
   const sports = useAppStore((s) => s.sportsClasses || EMPTY_EVENTS);
   const children = useAppStore((s) => s.children || EMPTY_EVENTS);
   const bankHolidays = useAppStore((s) => s.bankHolidays || EMPTY_EVENTS);
@@ -153,6 +155,9 @@ export default function CalendarPage({ dayOnly = false }) {
   const loadImportedEvents = useAppStore((s) => s.loadImportedEvents);
   const loadCustomEvents = useAppStore((s) => s.loadCustomEvents);
   const loadBankHolidays = useAppStore((s) => s.loadBankHolidays);
+  const updateCustomEvent = useAppStore((s) => s.updateCustomEvent);
+  const [actionForm, setActionForm] = useState(null);
+  const [choice, setChoice] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [formType, setFormType] = useState("modal");
   const [loadError, setLoadError] = useState(false);
@@ -359,17 +364,62 @@ const {
   ]
 );
 
+const holidays = useMemo(() => holidayRanges(calendarEvents), [calendarEvents]);
+
+const getEditableItems = (date) => {
+  const dateKey = getDateKey(date);
+  return calendarEvents.filter((item) => getDateKey(item.date) === dateKey &&
+    (item.source === "custom" || item.source === "timeline"))
+    .map((item) => {
+      const parentId = item.parentEventId || item.originalEventId;
+      const original = customEvents.find((event) => event.id === parentId);
+      return original ? {
+        key: item.id,
+        label: item.source === "timeline" ? `${item.name} (${original.name})` : original.name,
+        original,
+        childEventId: item.childEventId,
+      } : null;
+    }).filter(Boolean);
+};
+
+const openAdd = (date) => {
+  const initialDate = getDateKey(date);
+  const matches = holidaysForDate(holidays, initialDate);
+  if (matches.length > 1) {
+    setChoice({
+      title: "Choose the holiday for this event",
+      options: matches.map((holiday) => ({
+        key: holiday.key, label: `${holiday.name} (${holiday.startDate} – ${holiday.endDate})`,
+        action: () => setActionForm({ initialDate, holidayKey: holiday.key }),
+      })),
+    });
+  } else {
+    setActionForm({ initialDate, holidayKey: matches[0]?.key });
+  }
+};
+
+const openEdit = (date, items) => {
+  const open = (item) => setActionForm({ event: item.original, initialDate: getDateKey(date), childEventId: item.childEventId });
+  if (items.length === 1) {
+    open(items[0]);
+  } else if (items.length > 1) {
+    setChoice({
+      title: "Choose an item to edit",
+      options: items.map((item) => ({ key: item.key, label: item.label, action: () => open(item) })),
+    });
+  }
+};
+
+const linkedHolidayKey = actionForm?.event?.holidayLink?.key || actionForm?.holidayKey;
+const linkedHoliday = holidays.find((holiday) => holiday.key === linkedHolidayKey) || null;
+
 const countdownEvents =
   useMemo(
     () =>
       calendarEvents.filter(
         (event) => {
 
-          if (
-            event.categories?.includes(
-              "bankHoliday"
-            )
-          ) {
+          if (event.source === "bankHoliday") {
             return false;
           }
 
@@ -421,7 +471,43 @@ const sortedCountdownEvents =
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         today={today}
+        onAdd={isViewer ? undefined : openAdd}
+        onEdit={isViewer ? undefined : openEdit}
+        editableItems={isViewer ? [] : getEditableItems(selectedDate)}
       />
+      {!isViewer && choice && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <div role="dialog" aria-modal="true" aria-label={choice.title} style={{ background: "#fff", borderRadius: 16, padding: 24, maxWidth: 500, width: "100%" }}>
+            <h2 className="h5">{choice.title}</h2>
+            <div className="d-flex flex-column gap-2">
+              {choice.options.map((option) => (
+                <button key={option.key} type="button" className="btn app-btn-secondary" onClick={() => { setChoice(null); option.action(); }}>{option.label}</button>
+              ))}
+              <button type="button" className="btn app-btn-secondary" onClick={() => setChoice(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {!isViewer && actionForm && (
+        <EventForm
+          key={`${actionForm.event?.id || "create"}-${actionForm.initialDate}`}
+          mode={actionForm.event ? "edit" : "create"}
+          event={actionForm.event}
+          initialDate={actionForm.initialDate}
+          holiday={linkedHoliday}
+          holidayMissing={!!linkedHolidayKey && !linkedHoliday}
+          selectedChildId={actionForm.childEventId}
+          onClose={() => setActionForm(null)}
+          onSave={actionForm.event ? async (updates) => {
+            const days = getNumberOfDaysUntilDate(updates.date);
+            await updateCustomEvent(actionForm.event.id, {
+              ...updates, numberOfDaysUntil: days,
+              withinOneMonth: days <= 31, withinThreeMonths: days <= 92,
+              withinSixMonths: days <= 183, withinTwelveMonths: days <= 365,
+            });
+          } : undefined}
+        />
+      )}
     </>
   );
 
@@ -432,7 +518,7 @@ const sortedCountdownEvents =
           <h3 id="dashboard-calendar-heading" className="h4 mb-0" style={{ color: "#1f2a44", fontWeight: 600 }}>
             Day Calendar
           </h3>
-          <Link className="btn btn-outline-primary" to="/calendar" state={{ selectedDate: selectedDate.getTime() }}>
+          <Link className="btn app-btn-secondary" to="/calendar" state={{ selectedDate: selectedDate.getTime() }}>
             View full calendar
           </Link>
         </div>
@@ -461,8 +547,8 @@ const sortedCountdownEvents =
       </h2>
 
 <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-  <Link className="btn btn-outline-primary" to="/">Dashboard</Link>
-  <Link className="btn btn-primary" to="/add-calendar" state={{ showAddForm: true }}>Add calendar</Link>
+  <Link className="btn app-btn-secondary" to="/">Dashboard</Link>
+  {!isViewer && <Link className="btn app-btn-primary" to="/add-calendar" state={{ showAddForm: true }}>Add calendar</Link>}
 </div>
 
 {dayView}
@@ -472,18 +558,18 @@ const sortedCountdownEvents =
   selectedDateCategories={userDateCategories}
   selectedDate={selectedDate}
   onDateChange={setSelectedDate}
+  onAdd={isViewer ? undefined : openAdd}
+  onEdit={isViewer ? undefined : openEdit}
+  getEditableItems={getEditableItems}
 />
 
-<div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginBottom: "12px" }}>
-
-      <button className="primary-button" onClick={() => setShowCreate(!showCreate)}>
+{!isViewer && <div style={{ display: "flex", justifyContent: "flex-end", gap: "12px", marginBottom: "12px" }}>
+      <button type="button" className="btn app-btn-primary" onClick={() => setShowCreate(!showCreate)}>
         {showCreate ? "Close create countdown event" : "Create countdown event"}
       </button>
+</div>}
 
-
-</div>
-
-{ showCreate && formType === "inline" && (
+{ !isViewer && showCreate && formType === "inline" && (
   <EventForm
     mode="create"
     formType={formType}
@@ -518,6 +604,8 @@ const sortedCountdownEvents =
                 <CountdownCard
                   key={date.id || date.name}
                   date={date}
+                  holidays={holidays}
+                  onAddHoliday={(holiday) => setActionForm({ initialDate: holiday.startDate, holidayKey: holiday.key })}
                 />
               )
             )
@@ -526,7 +614,7 @@ const sortedCountdownEvents =
 
       </div>
     </div>
-    { showCreate && formType === "modal" && (
+    { !isViewer && showCreate && formType === "modal" && (
       <EventForm
         mode="create"
         formType={formType}
