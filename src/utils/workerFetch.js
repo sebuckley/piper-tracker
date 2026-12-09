@@ -29,7 +29,7 @@ export async function workerFetch(url, options = {}, expectedUser) {
 
 export async function publicWorkerFetch(url, options = {}) {
   const target = approvedWorkerTarget(url);
-  if (target.pathname !== "/api/registration/register") {
+  if (!["/api/registration/register", "/api/family/register"].includes(target.pathname)) {
     throw new Error("Unrecognized public Worker endpoint.");
   }
   const headers = new Headers(options.headers);

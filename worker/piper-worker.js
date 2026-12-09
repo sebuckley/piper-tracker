@@ -1,5 +1,10 @@
 import { DEFAULT_TEMPLATES } from "./templates/sportsData";
 import { DEFAULT_REWARDS } from "./templates/rewardsData";
+import { routePolicy, permits } from "./accessPolicy";
+import { authenticateFirebase, readTrackerOwner, AuthorizationError } from "./firebaseIdentity";
+import { registrationService } from "./registrationService";
+import { trackerD1 } from "./trackerD1";
+import { familyService } from "./familyService";
 
 // Adds any code-defined rewards missing from GLOBAL_REWARDS (existing entries win)
 async function seedRewards(env) {
@@ -18,7 +23,8 @@ function cors() {
   return {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization"
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, If-Match, If-None-Match",
+    "Access-Control-Expose-Headers": "ETag, X-Tracker-Storage, X-Tracker-Revision"
   };
 }
 
@@ -32,6 +38,13 @@ function jsonError(message, status) {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: { ...cors(), "Content-Type": "application/json" }
+  });
+}
+
+function registrationResponse(result) {
+  return new Response(JSON.stringify(result.body), {
+    status: result.status,
+    headers: { ...cors(), "Content-Type": "application/json", "Cache-Control": "no-store" }
   });
 }
 
@@ -107,6 +120,16 @@ export default {
       return new Response(null, { status: 204, headers: cors() });
     }
 
+    if (env.MAINTENANCE_MODE !== undefined && env.MAINTENANCE_MODE !== "false") {
+      if (env.MAINTENANCE_MODE !== "true") {
+        console.error(JSON.stringify({ event: "invalid_maintenance_mode" }));
+      }
+      return new Response(JSON.stringify({ error: "Service is temporarily unavailable for maintenance." }), {
+        status: 503,
+        headers: { ...cors(), "Content-Type": "application/json", "Cache-Control": "no-store" }
+      });
+    }
+
     // ---------------------------------------------------------
     // Health check
     // ---------------------------------------------------------
@@ -115,6 +138,50 @@ export default {
         status: 200,
         headers: { ...cors(), "Content-Type": "text/plain" }
       });
+    }
+
+    if (method === "POST" && path === "/api/registration/register") {
+      return registrationResponse(await registrationService(request, env, "register", null));
+    }
+
+    if (method === "POST" && path.startsWith("/api/family/")) {
+      const operation = path.slice("/api/family/".length);
+      if (!["create-invitation", "list-invitations", "revoke-invitation", "accept-invitation", "register", "change-member"].includes(operation)) {
+        return jsonError("Not found", 404);
+      }
+      let identity = null;
+      if (operation !== "register") {
+        try {
+          identity = await authenticateFirebase(request, env, fetch, true);
+        } catch (error) {
+          if (error instanceof AuthorizationError) return jsonError(error.message, error.status);
+          console.error(JSON.stringify({ event: "family_authentication_error", code: error?.code || "unknown" }));
+          return jsonError("Authentication service unavailable", 503);
+        }
+      }
+      return registrationResponse(await familyService(request, env, operation, identity));
+    }
+
+    const policy = routePolicy(method, path);
+    if (!policy) return jsonError("Not found", 404);
+    let principal;
+    try {
+      principal = await authenticateFirebase(request, env);
+      const ownerFamilyId = policy.childId
+        ? await readTrackerOwner(principal, policy.childId, env)
+        : undefined;
+      if (!permits(policy, principal, ownerFamilyId)) return jsonError("Access denied", 403);
+    } catch (error) {
+      if (error instanceof AuthorizationError) return jsonError(error.message, error.status);
+      console.error(JSON.stringify({ event: "worker_authorization_error", code: error?.code || "unknown" }));
+      return jsonError("Authorization service unavailable", 503);
+    }
+
+    if (method === "POST" && path === "/api/registration/invitations") {
+      return registrationResponse(await registrationService(request, env, "invite", principal));
+    }
+    if (method === "POST" && path === "/api/registration/tracker-reservations") {
+      return registrationResponse(await registrationService(request, env, "reserve", principal));
     }
 
     // ---------------------------------------------------------
@@ -709,6 +776,13 @@ export default {
     // ---------------------------------------------------------
     // CHILD STATE ROUTES
     // ---------------------------------------------------------
+
+    if (env.TRACKER_STORAGE === "d1" && /^\/api\/state\/[^/]+(?:\/migrate)?$/.test(path)) {
+      return trackerD1(request, env, cors(), path.split("/")[3], path.endsWith("/migrate"));
+    }
+    if (env.TRACKER_STORAGE && env.TRACKER_STORAGE !== "kv") {
+      return jsonError("Invalid tracker storage configuration", 503);
+    }
 
     if (method === "POST" && /^\/api\/state\/[^/]+\/migrate$/.test(path)) {
       const childId = path.split("/")[3];

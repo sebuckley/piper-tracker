@@ -2,6 +2,26 @@ name = "piper-tracker-backend"
 main = "worker/piper-worker.js"
 compatibility_date = "2024-10-01"
 workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
+head_sampling_rate = 1
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
+
+[vars]
+FIREBASE_PROJECT_ID = "piper-tracker"
+FIREBASE_WEB_API_KEY = "AIzaSyB1ki1pqoOsFCbyyw3oMvK9Ms9P0D_84UY"
+MAINTENANCE_MODE = "false"
+INVITED_REGISTRATION_ENABLED = "true"
+INVITATION_CREATION_ENABLED = "true"
 
 # Production KV
 [[kv_namespaces]]
@@ -23,6 +43,14 @@ id = "29398c42397b486592db2f85788d7ecd"
 [[kv_namespaces]]
 binding = "GLOBAL_REWARDS"
 id = "095212ae1e6349f0aaa7b8e75d0048c7"
+
+[[ratelimits]]
+name = "REGISTRATION_RATE_LIMITER"
+namespace_id = "717530662"
+
+  [ratelimits.simple]
+  limit = 10
+  period = 60
 
 # Development KV (env.dev)
 [env.dev]

@@ -33,6 +33,7 @@ import AchievementSettings from "./components/settings/AchievementSettings";
 import RewardsSettings from "./components/settings/RewardSettings";
 import DeviceSettings from "./components/settings/DeviceManagement";
 import FamilySettings from "./components/settings/FamilySettings";
+import FamilyInvitation from "./components/settings/FamilyInvitation";
 import ChildManager from "./components/settings/ChildManager";
 import TesterInvitations from "./components/settings/TesterInvitations";
 import InvitationGenerator from "./components/settings/InvitationGenerator";
@@ -133,10 +134,21 @@ function PublicPages() {
 export default function App() {
   const [initialization, setInitialization] = useState({ user: null, error: null, ready: false });
   const [initializationAttempt, setInitializationAttempt] = useState(0);
+  const [familyInvitationKey, setFamilyInvitationKey] = useState(() =>
+    /^#\/family-invite\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] || null
+  );
   // Unified store: auth + user + family + children + devices + KV
   const user = useAppStore(s => s.user);
   const authLoading = useAppStore(s => s.authLoading);
   const initAuth = useAppStore(s => s.initAuth);
+
+  useEffect(() => {
+    const readInvitation = () => setFamilyInvitationKey(
+      /^#\/family-invite\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] || null
+    );
+    window.addEventListener("hashchange", readInvitation);
+    return () => window.removeEventListener("hashchange", readInvitation);
+  }, []);
 
 
   const activeChild = useAppStore(s => s.activeChild);
@@ -184,7 +196,7 @@ export default function App() {
 
   // Load Firestore + KV after login
   useEffect(() => {
-    if (!user) {
+    if (!user || familyInvitationKey) {
       console.info("[Login] Waiting for a signed-in user before loading account data");
       return;
     }
@@ -222,7 +234,7 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [user, initializationAttempt, loadUserIdentity, loadFamilyGroup, loadChildrenFromFamilyGroup,
+  }, [user, familyInvitationKey, initializationAttempt, loadUserIdentity, loadFamilyGroup, loadChildrenFromFamilyGroup,
     loadDevicesFromFamilyGroup, refreshDeviceRecord, loadActiveChildOnLogin, loadDefaultSports]);
 
   // Reload KV when active child changes
@@ -252,6 +264,12 @@ export default function App() {
       subtitle="Please wait a moment while we prepare your personalised planner."
   
     />;
+
+  if (familyInvitationKey) return <FamilyInvitation invitationKey={familyInvitationKey} user={user} onComplete={() => {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
+    setInitialization({ user: null, error: null, ready: false });
+    setFamilyInvitationKey(null);
+  }} />;
 
   if (!user) return <PublicPages />;
 

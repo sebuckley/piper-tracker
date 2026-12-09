@@ -29,6 +29,23 @@ These are client-side interface restrictions, not a security boundary: enforce
 permissions in Firestore rules and on the Worker before relying on them to
 protect data.
 
+## Family invitations
+
+Owners can create, list and revoke family invitations. Existing users accept
+after signing in with a verified email; invited new users can register through
+the invitation link. The Worker validates invitations and assigns membership.
+
+The Worker operations are `POST /api/family/create-invitation`,
+`POST /api/family/list-invitations`, `POST /api/family/revoke-invitation`,
+`POST /api/family/accept-invitation`, `POST /api/family/register` and
+`POST /api/family/change-member`. They require the production registration
+Worker baseline and its configured Firebase, service-account and rate-limit
+resources.
+
+Deploy the Worker before the frontend. Do not distribute invitation links
+until both deployments complete and the production invitation and registration
+flows have been validated.
+
 ## Admin approval environment
 
 The admin panel is available in the development build. Its approval environment

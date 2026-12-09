@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function belongsTo(familyId) {
+      return signedIn()
+        && profile().data.familyGroupId == familyId
+        && profile().data.role in ['owner', 'editor', 'viewer'];
+    }
+
+    function canEdit(familyId) {
+      return belongsTo(familyId) && profile().data.role in ['owner', 'editor'];
+    }
+
+    function isOwner(familyId) {
+      return belongsTo(familyId) && profile().data.role == 'owner';
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['firstName', 'lastName', 'name', 'currency', 'avatarUrl', 'relationship', 'selectedDateCategories']);
+      allow list, create, delete: if false;
+    }
+
+    match /trackerOwners/{childId} {
+      allow get: if signedIn() && belongsTo(resource.data.familyGroupId);
+      allow list, create, update, delete: if false;
+    }
+
+    match /familyGroups/{familyId} {
+      allow get: if belongsTo(familyId);
+      allow list, create, delete: if false;
+      allow update: if isOwner(familyId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']);
+
+      match /calendarSources/{sourceId} {
+        allow read: if belongsTo(familyId);
+        allow write: if canEdit(familyId);
+      }
+
+      match /importedEvents/{eventId} {
+        allow read: if belongsTo(familyId);
+        allow write: if canEdit(familyId);
+      }
+
+      match /customEvents/{eventId} {
+        allow read: if belongsTo(familyId);
+        allow write: if canEdit(familyId);
+      }
+
+      match /children/{childId} {
+        allow read: if belongsTo(familyId);
+        allow create: if canEdit(familyId)
+          && get(/databases/$(database)/documents/trackerOwners/$(childId)).data.familyGroupId == familyId;
+        allow update, delete: if canEdit(familyId);
+
+        match /rewardRequests/{requestId} {
+          allow read, create: if belongsTo(familyId);
+          allow update, delete: if isOwner(familyId);
+        }
+      }
+
+      match /devices/{deviceId} {
+        allow read: if belongsTo(familyId);
+        allow create: if belongsTo(familyId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.roleOverride == null
+          && request.resource.data.isChildDevice == false;
+        allow update: if isOwner(familyId)
+          || (belongsTo(familyId)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen']));
+        allow delete: if isOwner(familyId);
+      }
+    }
+  }
+}
