@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import Avatar from "./Avatar";
 import ChildAvatar from "./ChildAvatar";
+import NavigationTabs from "./navigation/Tabs";
 
 export default function Header() {
   const logout = useAppStore(s => s.logout);
-  const userProfile = useAppStore(s => s.userProfile);
   const isViewer = useAppStore(s => s.isViewer());
 
   const activeChild = useAppStore(s => s.activeChild);
@@ -14,17 +14,18 @@ export default function Header() {
 
   const child = children.find(c => c.id === activeChild);
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-
-  const avatarUrl =
-    userProfile?.avatarUrl ||
-    `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(
-      userProfile?.firstName || userProfile?.email || "User"
-    )}&background=FF5CA8&color=ffffff`;
+  const [openAt, setOpenAt] = useState(null);
+  const menuOpen = openAt === location.key;
+  const menuButton = useRef(null);
 
   return (
-<header className="landing-header">
+<header className="landing-header" onKeyDown={(event) => {
+  if (event.key === "Escape" && menuOpen) {
+    setOpenAt(null);
+    menuButton.current?.focus();
+  }
+}}>
   <div className="landing-header-inner">
 
     <div className="landing-brand-group">
@@ -32,6 +33,7 @@ export default function Header() {
         className="landing-brand"
         to="/"
         aria-label="Piper Tracker home"
+        onClick={() => setOpenAt(null)}
       >
         <span
           className="landing-brand-mark"
@@ -68,8 +70,13 @@ export default function Header() {
     </div>
 
     <button
+      type="button"
+      ref={menuButton}
       className="btn d-md-none"
-      onClick={() => setMenuOpen(!menuOpen)}
+      aria-label="Menu"
+      aria-expanded={menuOpen}
+      aria-controls="mobile-navigation"
+      onClick={() => setOpenAt(menuOpen ? null : location.key)}
       style={{
         background: "#fff",
         border: "1px solid #e8dbf1",
@@ -77,6 +84,15 @@ export default function Header() {
       }}
     >
       ☰
+    </button>
+  </div>
+  <div id="mobile-navigation" className="d-md-none" hidden={!menuOpen} style={{ padding: "0 22px 16px" }}>
+    <NavigationTabs isViewer={isViewer} mobile onNavigate={() => setOpenAt(null)} />
+    <button type="button" className="landing-header-login w-100 mt-2" onClick={() => {
+      setOpenAt(null);
+      logout();
+    }}>
+      Logout
     </button>
   </div>
 </header>

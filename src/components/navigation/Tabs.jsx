@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 
-export default function NavigationTabs({ isViewer }) {
+export default function NavigationTabs({ isViewer, mobile = false, onNavigate }) {
   const location = useLocation();
 
   const tabs = [
@@ -18,7 +18,8 @@ export default function NavigationTabs({ isViewer }) {
 
   return (
     <nav
-      className="d-flex gap-3 justify-content-center mb-4 flex-wrap"
+      aria-label="Main navigation"
+      className={mobile ? "d-flex flex-column gap-2" : "d-flex gap-3 justify-content-center mb-4 flex-wrap"}
       style={{ maxWidth: "1200px", margin: "0 auto" }}
     >
       {tabs.map(([path, label]) => {
@@ -28,6 +29,8 @@ export default function NavigationTabs({ isViewer }) {
           <Link
             key={path}
             to={path}
+            onClick={onNavigate}
+            aria-current={isActive ? "page" : undefined}
             className="btn"
             style={{
               backgroundColor: "#ffffff",
