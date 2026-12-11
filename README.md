@@ -6,6 +6,22 @@ Use `btn app-btn-secondary` for secondary actions and add `btn-sm` for compact
 controls. Toggle buttons can use `aria-pressed` to show the selected state.
 The shared style is defined in `src/styles/buttons.css`.
 
+## Stars and recognition
+
+Stars is the entry point for giving recognition and viewing behaviour and
+achievement histories. Give a Star guides editors and owners to the existing
+behaviour, achievement or sports-feedback form. Sports feedback and session
+history remain available under Sports & Activities. The original behaviour,
+achievement and calendar links continue to work.
+
+Sports feedback awards create a behaviour entry and change the star balance;
+the feedback session stores the detailed assessment separately. All Recognition
+lists behaviour and achievement records, so the feedback session is not counted
+again. The Dashboard displays feedback in place of behaviour categories ending
+in ` feedback`; this older naming convention cannot reliably identify every
+historical pair. The summary uses behaviour and achievement stars less redeemed
+rewards for its period net, and displays the saved balance separately.
+
 ## Sport calendar appearance
 
 Calendar sport events use the icon and primary colour from their matching

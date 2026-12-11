@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import AchievementLog from "./AchievementLog";
 import AchievementEmojiPicker from "./reusable/AchievementEmojiPicker";
 
 export default function AddAchievement() {
+  const [searchParams] = useSearchParams();
   const addAchievement = useAppStore(s => s.addAchievement);
   const sports = useAppStore(s => s.sportsClasses);
   const templates = useAppStore(s => s.achievementTemplates);
@@ -17,7 +19,7 @@ export default function AddAchievement() {
   const [date, setDate] = useState("");
   const [emoji, setEmoji] = useState("");
 
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1");
 
   const today = new Date().toISOString().slice(0, 16);
 

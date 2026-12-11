@@ -20,6 +20,7 @@ import Header from "./components/Header";
 import NavigationTabs from "./components/navigation/Tabs";
 
 import Dashboard from "./components/Dashboard";
+import { StarsHome, GiveStar, AllRecognition, RecognitionSummary, SportsRecognition } from "./components/Stars";
 import AddBehaviour from "./components/AddBehaviour";
 import AddAchievement from "./components/AddAchievement";
 import SportsClasses from "./components/SportsClasses";
@@ -391,6 +392,10 @@ export default function App() {
         >
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/stars" element={<StarsHome />} />
+            <Route path="/stars/all" element={<AllRecognition />} />
+            <Route path="/stars/summary" element={<RecognitionSummary />} />
+            <Route path="/stars/sports/history" element={<SportsRecognition kind="history" />} />
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/local-registration" element={<Navigate to="/" replace />} />
             <Route path="/invite/register" element={<Navigate to="/" replace />} />
@@ -402,6 +407,8 @@ export default function App() {
             <Route path="/add-calendar" element={<CalendarSourcesPage />} />
 
             <Route element={<EditableRoutes />}>
+            <Route path="/stars/give" element={<GiveStar />} />
+            <Route path="/stars/sports/feedback" element={<SportsRecognition kind="feedback" />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/behaviour" element={<BehaviourSettings />} />
             <Route path="/settings/achievements" element={<AchievementSettings />} />

@@ -1,4 +1,3 @@
-import React from "react";
 import { Link } from "react-router-dom";
 import { useAddedByName } from "../../utils/useAddedByName";
 import { resolveAchievementEmoji } from "../../utils/achievementEmojis";
@@ -79,6 +78,10 @@ export default function ActivityCard({
           </strong>
 
           <div className="text-muted small">{activity.description}</div>
+
+          {type === "achievement" && activity.name && (
+            <div className="text-muted small">Activity: {activity.name}</div>
+          )}
 
           <div className="text-muted small">
             {new Date(activity.date).toLocaleString()}

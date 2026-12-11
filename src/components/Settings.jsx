@@ -49,6 +49,13 @@ export function SettingsView({ isSuperAdmin }) {
       >
         <div className="d-flex flex-column gap-4">
 
+          <div>
+            <Link to="/profile" style={{ color: "#b300ff", fontWeight: 600, textDecoration: "none", fontSize: "18px" }}>
+              Profile
+            </Link>
+            <p className="text-muted mt-1 mb-0">View and manage your profile.</p>
+          </div>
+
           {/* Behaviour */}
           <div>
             <Link

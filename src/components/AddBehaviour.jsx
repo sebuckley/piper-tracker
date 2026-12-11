@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import BehaviourLog from "./BehaviourLog";
 
 export default function AddBehaviour() {
+  const [searchParams] = useSearchParams();
   const addBehaviourLog = useAppStore(s => s.addBehaviourLog);
   const behaviourLogs = useAppStore(s => s.behaviourLogs);
   const behaviourTemplates = useAppStore(s => s.behaviourTemplates);
@@ -14,7 +16,7 @@ export default function AddBehaviour() {
   const [category, setCategory] = useState("");
   const [stars, setStars] = useState(1);
   const [description, setDescription] = useState("");
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1");
 
   const detectType = (t) => {
     if (t.type) return t.type;

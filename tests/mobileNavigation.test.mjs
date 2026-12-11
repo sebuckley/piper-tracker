@@ -19,12 +19,15 @@ test("mobile navigation starts closed and respects the user's role", async () =>
     assert.match(owner, /aria-label="Menu"[^>]*aria-expanded="false"[^>]*aria-controls="mobile-navigation"/);
     assert.match(owner, /id="mobile-navigation"[^>]*hidden=""/);
     assert.match(owner, /href="\/settings"/);
-    assert.match(owner, /href="\/profile"/);
-    assert.match(owner, /href="\/behaviour"/);
+    assert.match(owner, /href="\/stars"/);
+    assert.match(owner, /href="\/calendar"/);
+    assert.doesNotMatch(owner, /href="\/profile"/);
+    assert.doesNotMatch(owner, /href="\/behaviour"/);
     assert.match(owner, />Logout<\/button>/);
 
     const viewer = render("viewer");
-    assert.match(viewer, /href="\/behaviour"/);
+    assert.match(viewer, /href="\/stars"/);
+    assert.match(viewer, /href="\/calendar"/);
     assert.doesNotMatch(viewer, /href="\/settings"/);
     assert.doesNotMatch(viewer, /href="\/profile"/);
   } finally {

@@ -5,14 +5,13 @@ export default function NavigationTabs({ isViewer, mobile = false, onNavigate })
 
   const tabs = [
     ["/", "Dashboard"],
-    ["/behaviour", "Behaviour"],
-    ["/achievement", "Achievements"],
+    ["/stars", "Stars"],
     ["/sports", "Sports & Activities"],
+    ["/calendar", "Calendar"],
     ["/rewards", "Rewards"],
-    ["/bank", "Bank Account"],
+    ["/bank", "Bank Accounts"],
     ...(!isViewer ? [
-      ["/settings", "Settings"],
-      ["/profile", "Profile"]
+      ["/settings", "Settings"]
     ] : [])
   ];
 
@@ -23,7 +22,11 @@ export default function NavigationTabs({ isViewer, mobile = false, onNavigate })
       style={{ maxWidth: "1200px", margin: "0 auto" }}
     >
       {tabs.map(([path, label]) => {
-        const isActive = location.pathname === path;
+        const isActive = location.pathname === path ||
+          (path !== "/" && location.pathname.startsWith(`${path}/`)) ||
+          (path === "/stars" && ["/behaviour", "/achievement"].includes(location.pathname)) ||
+          (path === "/settings" && location.pathname === "/profile") ||
+          (path === "/calendar" && location.pathname === "/add-calendar");
 
         return (
           <Link

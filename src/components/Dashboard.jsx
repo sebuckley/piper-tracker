@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import ActivityCard from "./activity/ActivityComponent";
 import RewardCard from "./rewards/RewardCard";
@@ -12,6 +13,7 @@ export default function Dashboard() {
   const starBalance = useAppStore(s => s.starBalance);
   const sportsFeedback = useAppStore(s => s.sportsFeedback);
   const sportsClasses = useAppStore(s => s.sportsClasses);
+  const isViewer = useAppStore(s => s.isViewer());
 
 
 
@@ -181,6 +183,14 @@ export default function Dashboard() {
     <h2 className="h3 mt-3 mb-4 text-center" style={{ color: "#b300ff", fontWeight: 700, letterSpacing: "0.5px" }}>
       {child?.preferredName || child?.firstName ||  "Child"}'s Dashboard
     </h2>
+
+    {!isViewer && (
+      <div className="text-center mb-4">
+        <Link to="/stars/give" className="btn" style={{ backgroundColor: "#b300ff", color: "white", fontWeight: 700, borderRadius: "10px", padding: "10px 24px" }}>
+          ⭐ Give a Star
+        </Link>
+      </div>
+    )}
 
     <CalendarPage dayOnly />
 
