@@ -146,7 +146,7 @@ export default {
 
     if (method === "POST" && path.startsWith("/api/family/")) {
       const operation = path.slice("/api/family/".length);
-      if (!["create-invitation", "list-invitations", "revoke-invitation", "accept-invitation", "register", "change-member"].includes(operation)) {
+      if (!["create-invitation", "list-invitations", "revoke-invitation", "accept-invitation", "register", "change-member", "update-my-relationship"].includes(operation)) {
         return jsonError("Not found", 404);
       }
       let identity = null;

@@ -10,6 +10,19 @@ class FamilyError extends Error {
 
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 
+// Keep in step with RELATIONSHIP_OPTIONS in src/utils/relationships.js.
+const RELATIONSHIPS = ["Mum", "Dad", "Guardian", "Grandparent", "Aunt", "Uncle", "Sibling", "Coach", "Family Friend", "Other"];
+
+function relationshipDetails(body) {
+  const relationship = body.relationship ?? "";
+  const knownAs = body.knownAs ?? "";
+  if (typeof relationship !== "string" || typeof knownAs !== "string" ||
+      (relationship && !RELATIONSHIPS.includes(relationship)) || knownAs.trim().length > 40) {
+    throw new FamilyError(400, "Choose a relationship from the list and keep 'known as' under 40 characters.");
+  }
+  return { relationship, knownAs: knownAs.trim() };
+}
+
 function validId(value) {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
 }
@@ -82,6 +95,7 @@ async function createInvitation(db, identity, body) {
     throw new FamilyError(400, "Enter a valid email and select editor or viewer.");
   }
   const key = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const { relationship, knownAs } = relationshipDetails(body);
   const id = await invitationId(key);
   const createdAt = Date.now();
   const expiresAt = createdAt + lifetime;
@@ -89,7 +103,8 @@ async function createInvitation(db, identity, body) {
     const { familyId } = await owner(tx, identity.uid);
     return { writes: [tx.create(`familyInvitations/${id}`, {
       familyId, email, role: body.role, createdBy: identity.uid,
-      createdAt, expiresAt, status: "available"
+      createdAt, expiresAt, status: "available",
+      ...(relationship ? { relationship } : {}), ...(knownAs ? { knownAs } : {})
     })] };
   });
   return { key, expiresAt };
@@ -117,6 +132,8 @@ async function listInvitations(db, identity) {
             id: document.name.split("/").pop(),
             email: fields.email?.stringValue,
             role: fields.role?.stringValue,
+            relationship: fields.relationship?.stringValue || "",
+            knownAs: fields.knownAs?.stringValue || "",
             status: fields.status?.stringValue,
             expiresAt: Number(fields.expiresAt?.integerValue)
           });
@@ -148,7 +165,7 @@ async function acceptInvitation(db, identity, body) {
   const path = `familyInvitations/${await invitationId(body.key)}`;
   const email = identity.email.toLowerCase();
   await db.transaction(async tx => {
-    const invitation = await tx.get(path, ["familyId", "email", "role", "status", "expiresAt", "reservedUid", "firstName", "lastName", "completedBy"]);
+    const invitation = await tx.get(path, ["familyId", "email", "role", "status", "expiresAt", "reservedUid", "firstName", "lastName", "completedBy", "relationship", "knownAs"]);
     if (invitation?.status === "completed" && invitation.completedBy === identity.uid && invitation.email === email) {
       if (!validId(invitation.familyId)) throw new FamilyError(409, "Invitation data is invalid.");
       const profile = await tx.get(`users/${identity.uid}`, ["familyGroupId", "role"]);
@@ -181,7 +198,11 @@ async function acceptInvitation(db, identity, body) {
       throw new FamilyError(409, "Your existing family assignment needs administrator review.");
     }
     const name = [invitation.firstName, invitation.lastName].filter(Boolean).join(" ") || email.split("@")[0];
-    const members = [...family.members, { uid: identity.uid, email, role: invitation.role, name, avatarUrl: null }];
+    const members = [...family.members, {
+      uid: identity.uid, email, role: invitation.role, name, avatarUrl: null,
+      ...(RELATIONSHIPS.includes(invitation.relationship) ? { relationshipRole: invitation.relationship } : {}),
+      ...(typeof invitation.knownAs === "string" && invitation.knownAs ? { knownAs: invitation.knownAs.slice(0, 40) } : {})
+    }];
     const profileWrite = profile
       ? tx.update(profilePath, { familyGroupId: invitation.familyId, role: invitation.role })
       : tx.create(profilePath, {
@@ -278,6 +299,30 @@ async function changeMember(db, identity, body) {
   return { updated: true };
 }
 
+async function updateMyRelationship(db, identity, body) {
+  const { relationship, knownAs } = relationshipDetails(body);
+  await db.transaction(async tx => {
+    const profile = await tx.get(`users/${identity.uid}`, ["familyGroupId", "role"]);
+    if (!validId(profile?.familyGroupId)) throw new FamilyError(403, "You are not a member of a family.");
+    const familyPath = `familyGroups/${profile.familyGroupId}`;
+    const family = await tx.get(familyPath, ["members"]);
+    const member = Array.isArray(family?.members) ? family.members.find(item => item.uid === identity.uid) : null;
+    if (!member) throw new FamilyError(403, "You are not a member of this family.");
+    const cleared = { ...member };
+    delete cleared.relationshipRole;
+    delete cleared.knownAs;
+    const updated = {
+      ...cleared,
+      ...(relationship ? { relationshipRole: relationship } : {}),
+      ...(knownAs ? { knownAs } : {})
+    };
+    return { writes: [tx.update(familyPath, {
+      members: family.members.map(item => item.uid === identity.uid ? updated : item)
+    })] };
+  });
+  return { updated: true };
+}
+
 export async function familyService(request, env, operation, identity, fetcher = fetch) {
   try {
     if (!/^[a-z0-9-]+$/.test(env.FIREBASE_PROJECT_ID || "") || !env.FIREBASE_WEB_API_KEY) {
@@ -306,6 +351,7 @@ export async function familyService(request, env, operation, identity, fetcher =
       : operation === "revoke-invitation" ? await revokeInvitation(db, identity, body)
       : operation === "accept-invitation" ? await acceptInvitation(db, identity, body)
       : operation === "change-member" ? await changeMember(db, identity, body)
+      : operation === "update-my-relationship" ? await updateMyRelationship(db, identity, body)
       : await register(db, env, token, body, fetcher);
     return { status: 200, body: result };
   } catch (error) {

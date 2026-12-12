@@ -2,6 +2,7 @@ import { useState } from "react";
 import ChildAvatar from "../ChildAvatar";
 import { useAppStore } from "@/store/useAppStore";
 import { getLocalAuthority } from "@/services/getLocalAuthority";
+import { RELATIONSHIP_OPTIONS, resolveRelationship } from "../../utils/relationships";
 
 export default function ChildManagerCard({ child }) {
   const activeChild = useAppStore(s => s.activeChild);
@@ -175,7 +176,7 @@ export default function ChildManagerCard({ child }) {
         </h4>
 
         {familyMembers.map(member => {
-          const relObj = relationships[member.uid] || {};
+          const relObj = resolveRelationship(member, child);
           const role = relObj.role || "";
           const knownAs = relObj.knownAs || "";
 
@@ -209,14 +210,7 @@ export default function ChildManagerCard({ child }) {
                   }
                 >
                   <option value="">Select relationship</option>
-                  <option value="Mum">Mum</option>
-                  <option value="Dad">Dad</option>
-                  <option value="Guardian">Guardian</option>
-                  <option value="Grandparent">Grandparent</option>
-                  <option value="Sibling">Sibling</option>
-                  <option value="Coach">Coach</option>
-                  <option value="Family Friend">Family Friend</option>
-                  <option value="Other">Other</option>
+                  {RELATIONSHIP_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
                 </select>
 
                 <input

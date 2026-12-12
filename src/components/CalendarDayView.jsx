@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getDateKey, getTheme } from "../utils/dates";
-import { getDisplayAllDayEvents, getEventCountdownDays } from "../utils/calendarEvents";
+import { getDisplayAllDayEvents, getEventCountdownDays, showsCountdown } from "../utils/calendarEvents";
 import { getCalendarTypeIcon } from "../utils/calendarDetails";
 import CalendarDayActions from "./CalendarDayActions";
 import { CalendarEventIcon, CalendarItemEdit, CruiseDayDetails, FlightDetails } from "./CalendarEventDetails";
@@ -25,7 +25,7 @@ function getEventTime(event) {
 
 function getCountdownLabel(event, today) {
   const daysUntil = getEventCountdownDays(event, today);
-  if (event.sportName || !(event.visibility?.countdowns || event.numberOfDaysUntil != null) ||
+  if (event.sportName || !showsCountdown(event, today, true) ||
       daysUntil == null || daysUntil < 0) return null;
   return daysUntil === 0 ? "Today" : `${daysUntil} ${daysUntil === 1 ? "day" : "days"} remaining`;
 }
@@ -151,6 +151,13 @@ function DayEventPager({ events, cruiseEvents, selectedDateCategories, today, da
           </div>
         )}
         {isSport && <div style={{ color: "#64748b" }}>{event.clubName}</div>}
+        {isSport && event.estimated && <small>Past session estimated from current schedule</small>}
+        {isSport && event.attendance && (
+          <div>
+            {event.attendance.status === "attended" ? "Attended" : "Unable to attend"}
+            {event.attendance.reason && <div>Reason: {event.attendance.reason}</div>}
+          </div>
+        )}
         {!isSport && event.description && (
           <div style={{ color: "#64748b", marginTop: "4px", overflowWrap: "anywhere" }}>{event.description}</div>
         )}

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import AchievementLog from "./AchievementLog";
 import AchievementEmojiPicker from "./reusable/AchievementEmojiPicker";
+import { ACHIEVEMENT_HELP, CHILD_VIEW_EXPLANATION } from "../utils/uxCopy";
 
 export default function AddAchievement() {
   const [searchParams] = useSearchParams();
@@ -57,6 +58,16 @@ export default function AddAchievement() {
       >
         Achievements
       </h2>
+      <p className="text-center mb-4" style={{ color: "#555" }}>
+        {ACHIEVEMENT_HELP.description} Examples: {ACHIEVEMENT_HELP.examples}
+        {!isViewer && (
+          <>
+            <br />
+            You can customise this list to suit your family.{" "}
+            <Link to="/settings/achievements" style={{ color: "#b300ff", fontWeight: 600 }}>Customise achievements →</Link>
+          </>
+        )}
+      </p>
 
       {/* Add Button */}
       {!isViewer && (
@@ -90,7 +101,7 @@ export default function AddAchievement() {
             marginBottom: "20px"
           }}
         >
-          Viewer Mode: Achievements cannot be added on this device.
+          Child View: achievements cannot be added on this device. {CHILD_VIEW_EXPLANATION}
         </div>
       )}
 

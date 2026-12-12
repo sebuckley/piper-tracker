@@ -52,9 +52,30 @@ service cloud.firestore {
         allow write: if canEdit(familyId);
       }
 
+      match /hiddenImportedEvents/{eventId} {
+        allow read: if belongsTo(familyId);
+        allow create, update: if canEdit(familyId)
+          && request.resource.data.sourceId is string
+          && request.resource.data.externalId is string
+          && request.resource.data.recurrenceId is string;
+        allow delete: if canEdit(familyId);
+      }
+
       match /customEvents/{eventId} {
         allow read: if belongsTo(familyId);
         allow write: if canEdit(familyId);
+      }
+
+      match /clubClosures/{closureId} {
+        allow read: if belongsTo(familyId);
+        allow create, update: if canEdit(familyId)
+          && request.resource.data.childId is string
+          && request.resource.data.sportId is string
+          && request.resource.data.clubId is string
+          && request.resource.data.startDate is string
+          && request.resource.data.endDate is string
+          && request.resource.data.reason is string;
+        allow delete: if canEdit(familyId);
       }
 
       match /children/{childId} {
@@ -66,6 +87,17 @@ service cloud.firestore {
         match /rewardRequests/{requestId} {
           allow read, create: if belongsTo(familyId);
           allow update, delete: if isOwner(familyId);
+        }
+
+        match /attendanceOverrides/{occurrenceId} {
+          allow read: if belongsTo(familyId);
+          allow create, update: if canEdit(familyId)
+            && request.resource.data.childId == childId
+            && request.resource.data.sessionId is string
+            && request.resource.data.sessionDate is string
+            && request.resource.data.status in ['attended', 'unable_to_attend']
+            && request.resource.data.reason is string;
+          allow delete: if canEdit(familyId);
         }
       }
 

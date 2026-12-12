@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import ActivityCard from "./activity/ActivityComponent";
+import { ACHIEVEMENT_HELP, BEHAVIOUR_HELP } from "../utils/uxCopy";
 
 const primaryStyle = {
   backgroundColor: "#b300ff", color: "white", fontWeight: 700,
@@ -32,6 +33,18 @@ export function StarsHome() {
       )}
       <section className="mb-4" aria-labelledby="recognition-heading">
         <h3 id="recognition-heading" className="h4">Recognition</h3>
+        <p className="mb-3" style={{ color: "#555" }}>
+          <strong>{BEHAVIOUR_HELP.title}</strong> – {BEHAVIOUR_HELP.description} Examples: {BEHAVIOUR_HELP.examples}<br />
+          <strong>{ACHIEVEMENT_HELP.title}</strong> – {ACHIEVEMENT_HELP.description} Examples: {ACHIEVEMENT_HELP.examples}
+        </p>
+        {!isViewer && (
+          <p className="mb-3" style={{ color: "#555" }}>
+            Behaviours and achievements can be customised to suit your family:{" "}
+            <Link to="/settings/behaviour" style={{ color: "#b300ff", fontWeight: 600 }}>customise behaviours</Link>
+            {" · "}
+            <Link to="/settings/achievements" style={{ color: "#b300ff", fontWeight: 600 }}>customise achievements</Link>
+          </p>
+        )}
         <div className="d-flex flex-column flex-md-row flex-wrap gap-2">
           <Link className="btn app-btn-secondary" to="/stars/all">All Recognition</Link>
           <Link className="btn app-btn-secondary" to="/behaviour">Behaviour Log</Link>
@@ -53,8 +66,8 @@ export function StarsHome() {
 
 export function GiveStar() {
   const options = [
-    { to: "/behaviour?add=1", title: "😊 Everyday Behaviour", examples: "Kindness, helpfulness, listening, effort or responsibility" },
-    { to: "/achievement?add=1", title: "🏆 Achievement", examples: "A certificate, award, school play, milestone or personal achievement" },
+    { to: "/behaviour?add=1", title: "😊 Behaviour", examples: `${BEHAVIOUR_HELP.description} ${BEHAVIOUR_HELP.examples}` },
+    { to: "/achievement?add=1", title: "🏆 Achievement", examples: `${ACHIEVEMENT_HELP.description} ${ACHIEVEMENT_HELP.examples}` },
     { to: "/stars/sports/feedback", title: "⚽ Sport / Activity", examples: "Match performance, gymnastics progress, swimming or training effort" }
   ];
   return (

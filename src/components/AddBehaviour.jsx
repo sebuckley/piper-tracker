@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import BehaviourLog from "./BehaviourLog";
+import { BEHAVIOUR_HELP, CHILD_VIEW_EXPLANATION } from "../utils/uxCopy";
 
 export default function AddBehaviour() {
   const [searchParams] = useSearchParams();
@@ -65,6 +66,16 @@ export default function AddBehaviour() {
       >
         Behaviour
       </h2>
+      <p className="text-center mb-4" style={{ color: "#555" }}>
+        {BEHAVIOUR_HELP.description} Examples: {BEHAVIOUR_HELP.examples}
+        {!isViewer && (
+          <>
+            <br />
+            You can customise this list to suit your family.{" "}
+            <Link to="/settings/behaviour" style={{ color: "#b300ff", fontWeight: 600 }}>Customise behaviours →</Link>
+          </>
+        )}
+      </p>
 
       {/* Add Button */}
       {!isViewer && (
@@ -98,7 +109,7 @@ export default function AddBehaviour() {
             marginBottom: "20px"
           }}
         >
-          Viewer Mode: Behaviour logs cannot be added on this device.
+          Child View: behaviour logs cannot be added on this device. {CHILD_VIEW_EXPLANATION}
         </div>
       )}
 

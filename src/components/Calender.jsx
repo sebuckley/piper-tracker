@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import CountdownCard from "./CountDownCard";
 import {
@@ -14,7 +14,7 @@ import {
 } from "../utils/dates";
 
 import { getAllKeyDates } from "../data/dates";
-import { buildCalendarEvents, getEventCountdownDays } from "../utils/calendarEvents";
+import { buildCalendarEvents, getEventCountdownDays, showsCountdown } from "../utils/calendarEvents";
 import EventForm from "./events/EventForm";
 import ToggleSwitch from "./reusable/ToggleSwitch";
 import CalendarWeek from "./CalendarWeek";
@@ -138,23 +138,37 @@ function mergeDuplicateEvents(events) {
 
 export default function CalendarPage({ dayOnly = false }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const isViewer = useAppStore((s) => s.isViewer());
+  const activeChild = useAppStore((s) => s.activeChild);
+  const familyGroupId = useAppStore((s) => s.familyGroupId);
   const sports = useAppStore((s) => s.sportsClasses || EMPTY_EVENTS);
   const sportTemplates = useAppStore((s) => s.defaultSports || EMPTY_EVENTS);
   const children = useAppStore((s) => s.children || EMPTY_EVENTS);
   const bankHolidays = useAppStore((s) => s.bankHolidays || EMPTY_EVENTS);
   const importedEvents = useAppStore((s) => s.importedEvents || EMPTY_EVENTS);
+  const calendarSources = useAppStore((s) => s.calendarSources || EMPTY_EVENTS);
+  const hiddenImportedEvents = useAppStore((s) => s.hiddenImportedEvents || EMPTY_EVENTS);
   const customEvents = useAppStore((s) => s.customEvents || EMPTY_EVENTS);
   const userDateCategories = useAppStore((s) => s.userProfile?.selectedDateCategories || DEFAULT_DATE_CATEGORIES);
   const loadImportedEvents = useAppStore((s) => s.loadImportedEvents);
+  const loadCalendarSources = useAppStore((s) => s.loadCalendarSources);
+  const hideImportedEvent = useAppStore((s) => s.hideImportedEvent);
   const loadCustomEvents = useAppStore((s) => s.loadCustomEvents);
   const loadBankHolidays = useAppStore((s) => s.loadBankHolidays);
   const updateCustomEvent = useAppStore((s) => s.updateCustomEvent);
+  const attendanceOverrides = useAppStore((s) => s.attendanceOverrides || EMPTY_EVENTS);
+  const clubClosures = useAppStore((s) => s.clubClosures || EMPTY_EVENTS);
+  const loadSportsCalendar = useAppStore((s) => s.loadSportsCalendar);
+  const setAttendanceOverride = useAppStore((s) => s.setAttendanceOverride);
   const [actionForm, setActionForm] = useState(null);
+  const [attendanceForm, setAttendanceForm] = useState(null);
+  const [actionError, setActionError] = useState("");
   const [choice, setChoice] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [formType, setFormType] = useState("modal");
   const [loadError, setLoadError] = useState(false);
+  const [sportsLoadError, setSportsLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [today, setToday] = useState(() => new Date());
 
@@ -253,14 +267,26 @@ const [selectedDate, setSelectedDate] = useState(() => {
 
 useEffect(() => {
   let active = true;
-  Promise.all([loadImportedEvents(), loadCustomEvents(), loadBankHolidays()])
+  Promise.all([loadImportedEvents(), loadCalendarSources(), loadCustomEvents(), loadBankHolidays()])
     .then(() => { if (active) setLoadError(false); })
     .catch((error) => {
       console.error("Failed to load calendar events", error);
       if (active) setLoadError(true);
     });
   return () => { active = false; };
-}, [loadImportedEvents, loadCustomEvents, loadBankHolidays, loadAttempt]);
+}, [loadImportedEvents, loadCalendarSources, loadCustomEvents, loadBankHolidays, loadAttempt]);
+
+useEffect(() => {
+  if (!familyGroupId || !activeChild) return;
+  let active = true;
+  loadSportsCalendar()
+    .then(() => { if (active) setSportsLoadError(false); })
+    .catch((error) => {
+      console.error("Failed to load sports attendance", error);
+      if (active) setSportsLoadError(true);
+    });
+  return () => { active = false; };
+}, [familyGroupId, activeChild, loadSportsCalendar, loadAttempt]);
 
   const calendarSportEvents = useMemo(() => {
     return sports.flatMap((sport) => {
@@ -285,6 +311,10 @@ useEffect(() => {
 
           return {
             id: session.id,
+            childId: activeChild,
+            sportId: sport.id,
+            sportTemplateId: sport.templateId || sport.id,
+            clubId: session.clubId || null,
             sportName: sport.name,
             clubName:
               club?.name || "Unknown Club",
@@ -299,7 +329,7 @@ useEffect(() => {
           };
         });
     });
-  }, [sports, sportTemplates]);
+  }, [sports, sportTemplates, activeChild]);
 
   // console.log(calendarSportEvents)
 
@@ -344,27 +374,48 @@ const {
     buildCalendarEvents({
       sportEvents: calendarSportEvents,
       bankHolidays,
-      importedEvents,
+      importedEvents: importedEvents.filter((event) => {
+        const source = calendarSources.find((item) => item.id === event.sourceId);
+        return source?.enabled !== false && !hiddenImportedEvents.some((hidden) =>
+          hidden.sourceId === event.sourceId && hidden.externalId === event.externalId &&
+          (hidden.recurrenceId || "") === (event.recurrenceId || ""));
+      }),
       customEvents,
       keyEvents: keyDateEvents,
-      clubClosedDates: [],
+      clubClosedDates: clubClosures,
+      attendanceOverrides,
+      today,
     }),
   [
     calendarSportEvents,
     bankHolidays,
     importedEvents,
+    calendarSources,
+    hiddenImportedEvents,
     customEvents,
     keyDateEvents,
+    clubClosures,
+    attendanceOverrides,
+    today,
   ]
 );
 
 const holidays = useMemo(() => holidayRanges(calendarEvents), [calendarEvents]);
+const allHolidays = useMemo(() => holidayRanges([
+  ...calendarEvents,
+  ...buildCalendarEvents({ importedEvents, bankHolidays }).events,
+]), [calendarEvents, importedEvents, bankHolidays]);
 
 const getEditableItems = (date) => {
   const dateKey = getDateKey(date);
   return calendarEvents.filter((item) => getDateKey(item.date) === dateKey &&
-    (item.source === "custom" || item.source === "timeline"))
+    (item.source === "custom" || item.source === "timeline" || item.source === "sport" ||
+      (item.source === "imported" && item.externalId && !item.inferred)))
     .map((item) => {
+      if (item.source === "imported") return { key: item.id, label: item.name, imported: item };
+      if (item.source === "sport") {
+        return { key: item.id, label: item.sportName, sport: item };
+      }
       const parentId = item.parentEventId || item.originalEventId;
       const original = customEvents.find((event) => event.id === parentId);
       return original ? {
@@ -393,7 +444,40 @@ const openAdd = (date) => {
 };
 
 const openEdit = (date, items) => {
-  const open = (item) => setActionForm({ event: item.original, initialDate: getDateKey(date), childEventId: item.childEventId });
+  const open = (item) => {
+    if (item.imported) {
+      setChoice({
+        title: `Remove ${item.label} from Piper Tracker?`,
+        options: [{ key: "hide", label: "Remove from Piper Tracker (external calendar unchanged)", action: async () => {
+          try { await hideImportedEvent(item.imported); setActionError(""); }
+          catch (error) {
+            console.error("Could not hide imported event", error);
+            setActionError("Could not remove the imported event. Please try again.");
+          }
+        } }],
+      });
+      return;
+    }
+    if (item.sport) {
+      const session = item.sport;
+      const options = [
+        { key: "edit", label: "Edit recurring schedule", action: () => navigate(`/sports/${session.sportTemplateId}/manage`) },
+        ...(session.sessionDate <= getDateKey(today) ? [{
+          key: "attended", label: "Mark attended",
+          action: () => setAttendanceForm({ session, status: "attended", reason: "" }),
+        }] : []),
+        { key: "unable", label: session.attendance?.status === "unable_to_attend" ? "Edit reason" : "Mark could not attend",
+          action: () => setAttendanceForm({ session, status: "unable_to_attend", reason: session.attendance?.reason || "" }) },
+        ...(session.attendance ? [{
+          key: "undo", label: session.attendance.status === "unable_to_attend" ? "Undo cancellation" : "Clear attendance",
+          action: () => setAttendanceForm({ session, status: "unmarked", reason: "" }),
+        }] : []),
+      ];
+      setChoice({ title: `${session.sportName} — attendance`, options });
+      return;
+    }
+    setActionForm({ event: item.original, initialDate: getDateKey(date), childEventId: item.childEventId });
+  };
   if (items.length === 1) {
     open(items[0]);
   } else if (items.length > 1) {
@@ -405,7 +489,7 @@ const openEdit = (date, items) => {
 };
 
 const linkedHolidayKey = actionForm?.event?.holidayLink?.key || actionForm?.holidayKey;
-const linkedHoliday = holidays.find((holiday) => holiday.key === linkedHolidayKey) || null;
+const linkedHoliday = allHolidays.find((holiday) => holiday.key === linkedHolidayKey) || null;
 
 const countdownEvents =
   useMemo(
@@ -423,7 +507,7 @@ const countdownEvents =
           }
 
           const daysUntil = getEventCountdownDays(event, today);
-          return event.visibility?.countdowns === true && daysUntil != null && daysUntil >= 0;
+          return showsCountdown(event, today) && daysUntil != null && daysUntil >= 0;
 
         }
       ).map((event) => ({
@@ -451,7 +535,7 @@ const sortedCountdownEvents =
 
   const dayView = (
     <>
-      {loadError && (
+      {(loadError || sportsLoadError) && (
         <div className="alert alert-danger" role="alert">
           Could not load all calendar events.{" "}
           <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
@@ -459,6 +543,7 @@ const sortedCountdownEvents =
           </button>
         </div>
       )}
+      {actionError && !attendanceForm && <div role="alert" className="alert alert-danger">{actionError}</div>}
       <CalendarToday
         events={calendarEvents}
         selectedDateCategories={userDateCategories}
@@ -480,6 +565,36 @@ const sortedCountdownEvents =
               <button type="button" className="btn app-btn-secondary" onClick={() => setChoice(null)}>Cancel</button>
             </div>
           </div>
+        </div>
+      )}
+      {!isViewer && attendanceForm && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.55)", zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <form role="dialog" aria-modal="true" aria-label="Update attendance" style={{ background: "#fff", borderRadius: 16, padding: 24, maxWidth: 500, width: "100%" }}
+            onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                await setAttendanceOverride(attendanceForm.session, attendanceForm.status, attendanceForm.reason);
+                setAttendanceForm(null);
+                setActionError("");
+              } catch (error) {
+                console.error("Could not save attendance", error);
+                setActionError("Could not save attendance. Please try again.");
+              }
+            }}>
+            <h2 className="h5">{attendanceForm.session.sportName}: {attendanceForm.session.sessionDate}</h2>
+            {attendanceForm.session.estimated && <p>Past session estimated from the current schedule.</p>}
+            {attendanceForm.status === "unable_to_attend" && <label className="form-label">Reason (optional)
+              <input className="form-control" maxLength={500} value={attendanceForm.reason}
+                onChange={(event) => setAttendanceForm({ ...attendanceForm, reason: event.target.value })} />
+            </label>}
+            {attendanceForm.status === "attended" && <p>Mark this session attended?</p>}
+            {attendanceForm.status === "unmarked" && <p>Clear this attendance decision?</p>}
+            {actionError && <p role="alert" className="text-danger">{actionError}</p>}
+            <div className="d-flex gap-2">
+              <button type="submit" className="btn app-btn-primary">Save</button>
+              <button type="button" className="btn app-btn-secondary" onClick={() => { setAttendanceForm(null); setActionError(""); }}>Cancel</button>
+            </div>
+          </form>
         </div>
       )}
       {!isViewer && actionForm && (
@@ -598,7 +713,7 @@ const sortedCountdownEvents =
                 <CountdownCard
                   key={date.id || date.name}
                   date={date}
-                  holidays={holidays}
+                  holidays={allHolidays}
                   onAddHoliday={(holiday) => setActionForm({ initialDate: holiday.startDate, holidayKey: holiday.key })}
                 />
               )

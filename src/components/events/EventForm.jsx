@@ -72,6 +72,8 @@ const DEFAULT_FORM = {
 
   visibilityWhen: "always",
 
+  countdownVisibility: "automatic",
+
   categories: [],
   isCruise: false,
   cruiseDays: {},
@@ -99,9 +101,12 @@ export default function EventForm({
         state.addEvent
     );
   const customEvents = useAppStore((state) => state.customEvents || []);
+  const deleteEventWithLinks = useAppStore((state) => state.deleteEventWithLinks);
+  const deleteEmbeddedEvent = useAppStore((state) => state.deleteEmbeddedEvent);
 
   const [saving, setSaving] =
     useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [saveError, setSaveError] =
     useState("");
   const [cruiseDate, setCruiseDate] = useState(initialDate || formDate(event?.startDate || event?.date));
@@ -493,6 +498,18 @@ const formContent = (
             }
           />
 
+          <div className="mt-3">
+            <label htmlFor="event-countdown-visibility" className="form-label">Countdown visibility</label>
+            <select id="event-countdown-visibility" className="form-select"
+              value={form.countdownVisibility || "automatic"}
+              onChange={(e) => updateField("countdownVisibility", e.target.value)}>
+              <option value="automatic">Automatic</option>
+              <option value="show">Show in countdown</option>
+              <option value="hide">Hide from countdown</option>
+            </select>
+            {holiday && <small className="text-muted">Automatic uses the linked holiday's countdown.</small>}
+          </div>
+
           {isTrip && (
             <>
             <TripDetailsSection
@@ -684,6 +701,11 @@ const formContent = (
         className="d-flex justify-content-end gap-2 mt-4"
       >
         {saveError && <p role="alert">{saveError}</p>}
+        {mode === "edit" && event && !confirmDelete && (
+          <button type="button" className="btn btn-outline-danger" onClick={() => setConfirmDelete(true)}>
+            Delete
+          </button>
+        )}
         <button
           type="button"
           className="btn app-btn-secondary"
@@ -715,6 +737,35 @@ const formContent = (
         : "Create Event"}
         </button>
       </div>
+
+      {confirmDelete && (
+        <div role="alert" className="mt-3">
+          <p>Delete {selectedChildId ? "this timeline item" : `"${event.name}"`}? This cannot be undone.</p>
+          {!selectedChildId && <p>Deleting only this event preserves linked events and timeline items as separate events.</p>}
+          <div className="d-flex flex-wrap gap-2">
+            {[false, ...(!selectedChildId && (event.childEvents?.length || customEvents.some((item) =>
+              item.holidayLink?.key === JSON.stringify(["custom", event.sourceId || "", event.id]))) ? [true] : [])].map((deleteLinked) => (
+              <button key={String(deleteLinked)} type="button" disabled={saving} className="btn btn-danger" onClick={async () => {
+                try {
+                  setSaving(true);
+                  setSaveError("");
+                  if (selectedChildId) await deleteEmbeddedEvent(event, selectedChildId);
+                  else await deleteEventWithLinks(event.id, deleteLinked);
+                  onClose?.();
+                } catch (error) {
+                  console.error("Could not delete event", error);
+                  setSaveError(error.message || "Could not delete the event.");
+                } finally {
+                  setSaving(false);
+                }
+              }}>
+                {selectedChildId ? "Delete timeline item" : deleteLinked ? "Delete event and linked items" : "Delete event only"}
+              </button>
+            ))}
+            <button type="button" className="btn app-btn-secondary" onClick={() => setConfirmDelete(false)}>Keep event</button>
+          </div>
+        </div>
+      )}
 
     </div>
 

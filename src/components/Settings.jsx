@@ -70,8 +70,8 @@ export function SettingsView({ isSuperAdmin }) {
               Behaviour Settings
             </Link>
             <p className="text-muted mt-1 mb-0">
-              Configure behaviour categories, positive actions, negative actions,
-              and how behaviour is tracked for your child.
+              Set up quick-pick templates for behaviour: daily actions and positive habits
+              such as helping, good manners, effort and kindness.
             </p>
           </div>
 
@@ -89,8 +89,8 @@ export function SettingsView({ isSuperAdmin }) {
               Achievement Settings
             </Link>
             <p className="text-muted mt-1 mb-0">
-              Manage achievement categories, milestones, and custom achievement
-              types for sports, school, and routines.
+              Set up quick-pick templates for achievements: milestones and accomplishments
+              such as certificates, awards, performances and personal bests.
             </p>
           </div>
 
@@ -127,8 +127,8 @@ export function SettingsView({ isSuperAdmin }) {
               Device Management
             </Link>
             <p className="text-muted mt-1 mb-0">
-              Approve or remove devices, manage device permissions, and set
-              child‑safe access levels per device.
+              Approve or remove devices and set which devices use Child View,
+              so your child can see progress without changing anything.
             </p>
           </div>
 
@@ -146,8 +146,8 @@ export function SettingsView({ isSuperAdmin }) {
               Family Settings
             </Link>
             <p className="text-muted mt-1 mb-0">
-              Invite family members, assign roles (Owner, Editor, Viewer), and
-              manage who can access your child’s progress.
+              Invite a partner, grandparent or carer, and choose what each person
+              can do (Owner, Editor or Viewer).
             </p>
           </div>
 

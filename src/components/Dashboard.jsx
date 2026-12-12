@@ -4,6 +4,9 @@ import { useAppStore } from "../store/useAppStore";
 import ActivityCard from "./activity/ActivityComponent";
 import RewardCard from "./rewards/RewardCard";
 import CalendarPage from "./Calender";
+import GettingStarted from "./GettingStarted";
+import RelationshipPrompt from "./RelationshipPrompt";
+import { ACHIEVEMENT_HELP, BEHAVIOUR_HELP } from "../utils/uxCopy";
 
 export default function Dashboard() {
   // Unified store selectors
@@ -15,11 +18,8 @@ export default function Dashboard() {
   const sportsClasses = useAppStore(s => s.sportsClasses);
   const isViewer = useAppStore(s => s.isViewer());
 
-
-
   const activeChild = useAppStore(s => s.activeChild);
   const children = useAppStore(s => s.children);
-
   const child = children.find(c => c.id === activeChild);
 
   // ⭐ FILTER STATES
@@ -192,6 +192,9 @@ export default function Dashboard() {
       </div>
     )}
 
+    <RelationshipPrompt />
+    <GettingStarted />
+
     <CalendarPage dayOnly />
 
     {/* MAIN FILTER BUTTONS */}
@@ -249,6 +252,11 @@ export default function Dashboard() {
         </button>
       ))}
     </div>
+
+    <p className="text-center small text-muted mb-4">
+      <strong>{BEHAVIOUR_HELP.title}:</strong> {BEHAVIOUR_HELP.description}{" "}
+      <strong>{ACHIEVEMENT_HELP.title}:</strong> {ACHIEVEMENT_HELP.description}
+    </p>
 
     {/* CURRENT STARS */}
     <div className="d-flex justify-content-center mb-4">

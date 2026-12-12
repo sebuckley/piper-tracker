@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore } from "@/store/useAppStore";
+import { CHILD_VIEW_EXPLANATION } from "../../utils/uxCopy";
 
 export default function DeviceSettings() {
   const devices = useAppStore(s => s.devices);
@@ -105,6 +106,10 @@ export default function DeviceSettings() {
       >
         Device Settings
       </h2>
+
+      <p className="mb-3" style={{ color: "#555", textAlign: "left" }}>
+        {CHILD_VIEW_EXPLANATION} Choose Child View for a device your child uses.
+      </p>
 
       {/* ⭐ Section Header */}
       <h3
@@ -251,7 +256,7 @@ export default function DeviceSettings() {
                 >
                   <option value="">Use account role</option>
                   <option value="editor">Editor</option>
-                  <option value="viewer">Viewer Only</option>
+                  <option value="viewer">Child View</option>
                 </select>
               </div>
 

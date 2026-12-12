@@ -105,6 +105,11 @@ export default function CalendarDay({
   />
 </div>
               {time && <div className="calendar-week-activity-time" style={{ color: item.colour || "#b300ff" }}>{time}</div>}
+              {item.estimated && <small>Estimated past session</small>}
+              {item.attendance && <div>
+                {item.attendance.status === "attended" ? "Attended" : "Unable to attend"}
+                {item.attendance.reason && <div>Reason: {item.attendance.reason}</div>}
+              </div>}
             </div>
           );
         })}

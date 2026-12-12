@@ -3,6 +3,7 @@ import ClubForm from "./ClubForm";
 import ClubSearchAdd from "./ClubSearchAdd";
 import { useAppStore } from "../../../store/useAppStore";
 import { formatAddress } from "../../../utils/formatAddress";
+import ClubClosures from "./ClubClosures";
 
 export default function ClubsSection({ sport }) {
   const { hideClub } = useAppStore();
@@ -206,6 +207,7 @@ export default function ClubsSection({ sport }) {
                 Remove
               </button>
             </div>
+            <ClubClosures sport={sport} club={club} />
           </div>
         </div>
       ))}

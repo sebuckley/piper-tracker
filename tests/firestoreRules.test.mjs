@@ -129,3 +129,31 @@ test("device privileges and reward requests respect family roles", async () => {
   await assertFails(deleteDoc(request));
   await assertSucceeds(deleteDoc(doc(owner, "familyGroups", "a", "children", "child-a", "rewardRequests", "request")));
 });
+
+test("attendance, closures and imported-event hides respect family roles", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  const viewer = environment.authenticatedContext("viewer-a").firestore();
+  const outsider = environment.authenticatedContext("owner-b").firestore();
+  const attendancePath = ["familyGroups", "a", "children", "child-a", "attendanceOverrides", "session"];
+  const attendance = { childId: "child-a", sessionId: "s", sessionDate: "2027-01-03", status: "unable_to_attend", reason: "" };
+  await assertSucceeds(setDoc(doc(owner, ...attendancePath), attendance));
+  await assertSucceeds(getDoc(doc(viewer, ...attendancePath)));
+  await assertFails(setDoc(doc(viewer, ...attendancePath), attendance));
+  await assertFails(getDoc(doc(outsider, ...attendancePath)));
+  await assertFails(setDoc(doc(owner, ...attendancePath), { ...attendance, childId: "child-b" }));
+  await assertFails(setDoc(doc(owner, ...attendancePath), { ...attendance, status: "cancelled" }));
+
+  const closurePath = ["familyGroups", "a", "clubClosures", "closure"];
+  const closure = { childId: "child-a", sportId: "s", clubId: "club", startDate: "2027-01-01", endDate: "2027-01-10", reason: "Break" };
+  await assertSucceeds(setDoc(doc(owner, ...closurePath), closure));
+  await assertSucceeds(getDoc(doc(viewer, ...closurePath)));
+  await assertFails(setDoc(doc(viewer, ...closurePath), closure));
+  await assertFails(getDoc(doc(outsider, ...closurePath)));
+
+  const hiddenPath = ["familyGroups", "a", "hiddenImportedEvents", "hide"];
+  const hidden = { sourceId: "source", externalId: "uid", recurrenceId: "" };
+  await assertSucceeds(setDoc(doc(owner, ...hiddenPath), hidden));
+  await assertSucceeds(getDoc(doc(viewer, ...hiddenPath)));
+  await assertFails(setDoc(doc(viewer, ...hiddenPath), hidden));
+  await assertFails(getDoc(doc(outsider, ...hiddenPath)));
+});

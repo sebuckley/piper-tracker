@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
+import { ACHIEVEMENT_HELP } from "../../utils/uxCopy";
 import AchievementEmojiPicker from "../reusable/AchievementEmojiPicker";
 import { resolveAchievementEmoji } from "../../utils/achievementEmojis";
 
@@ -62,6 +63,9 @@ export default function AchievementTemplates() {
       >
         Achievement Templates
       </h2>
+      <p className="mb-3" style={{ color: "#555", textAlign: "left" }}>
+        Achievements are for {ACHIEVEMENT_HELP.description.toLowerCase()} Examples: {ACHIEVEMENT_HELP.examples.toLowerCase()} Templates are quick-pick shortcuts when recording one.
+      </p>
 
       {/* Section Header + Add Button */}
       <div className="d-flex justify-content-between align-items-center mb-3">
