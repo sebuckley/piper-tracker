@@ -20,6 +20,7 @@ import Header from "./components/Header";
 import NavigationTabs from "./components/navigation/Tabs";
 
 import Dashboard from "./components/Dashboard";
+import { StarsHome, GiveStar, AllRecognition, RecognitionSummary, SportsRecognition } from "./components/Stars";
 import AddBehaviour from "./components/AddBehaviour";
 import AddAchievement from "./components/AddAchievement";
 import SportsClasses from "./components/SportsClasses";
@@ -33,6 +34,7 @@ import AchievementSettings from "./components/settings/AchievementSettings";
 import RewardsSettings from "./components/settings/RewardSettings";
 import DeviceSettings from "./components/settings/DeviceManagement";
 import FamilySettings from "./components/settings/FamilySettings";
+import FamilyInvitation from "./components/settings/FamilyInvitation";
 import ChildManager from "./components/settings/ChildManager";
 import TesterInvitations from "./components/settings/TesterInvitations";
 import InvitationGenerator from "./components/settings/InvitationGenerator";
@@ -133,10 +135,21 @@ function PublicPages() {
 export default function App() {
   const [initialization, setInitialization] = useState({ user: null, error: null, ready: false });
   const [initializationAttempt, setInitializationAttempt] = useState(0);
+  const [familyInvitationKey, setFamilyInvitationKey] = useState(() =>
+    /^#\/family-invite\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] || null
+  );
   // Unified store: auth + user + family + children + devices + KV
   const user = useAppStore(s => s.user);
   const authLoading = useAppStore(s => s.authLoading);
   const initAuth = useAppStore(s => s.initAuth);
+
+  useEffect(() => {
+    const readInvitation = () => setFamilyInvitationKey(
+      /^#\/family-invite\/([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] || null
+    );
+    window.addEventListener("hashchange", readInvitation);
+    return () => window.removeEventListener("hashchange", readInvitation);
+  }, []);
 
 
   const activeChild = useAppStore(s => s.activeChild);
@@ -184,7 +197,7 @@ export default function App() {
 
   // Load Firestore + KV after login
   useEffect(() => {
-    if (!user) {
+    if (!user || familyInvitationKey) {
       console.info("[Login] Waiting for a signed-in user before loading account data");
       return;
     }
@@ -222,7 +235,7 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [user, initializationAttempt, loadUserIdentity, loadFamilyGroup, loadChildrenFromFamilyGroup,
+  }, [user, familyInvitationKey, initializationAttempt, loadUserIdentity, loadFamilyGroup, loadChildrenFromFamilyGroup,
     loadDevicesFromFamilyGroup, refreshDeviceRecord, loadActiveChildOnLogin, loadDefaultSports]);
 
   // Reload KV when active child changes
@@ -252,6 +265,12 @@ export default function App() {
       subtitle="Please wait a moment while we prepare your personalised planner."
   
     />;
+
+  if (familyInvitationKey) return <FamilyInvitation invitationKey={familyInvitationKey} user={user} onComplete={() => {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/`);
+    setInitialization({ user: null, error: null, ready: false });
+    setFamilyInvitationKey(null);
+  }} />;
 
   if (!user) return <PublicPages />;
 
@@ -373,6 +392,10 @@ export default function App() {
         >
           <Routes>
             <Route path="/" element={<Dashboard />} />
+            <Route path="/stars" element={<StarsHome />} />
+            <Route path="/stars/all" element={<AllRecognition />} />
+            <Route path="/stars/summary" element={<RecognitionSummary />} />
+            <Route path="/stars/sports/history" element={<SportsRecognition kind="history" />} />
             <Route path="/login" element={<Navigate to="/" replace />} />
             <Route path="/local-registration" element={<Navigate to="/" replace />} />
             <Route path="/invite/register" element={<Navigate to="/" replace />} />
@@ -384,6 +407,8 @@ export default function App() {
             <Route path="/add-calendar" element={<CalendarSourcesPage />} />
 
             <Route element={<EditableRoutes />}>
+            <Route path="/stars/give" element={<GiveStar />} />
+            <Route path="/stars/sports/feedback" element={<SportsRecognition kind="feedback" />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/settings/behaviour" element={<BehaviourSettings />} />
             <Route path="/settings/achievements" element={<AchievementSettings />} />

@@ -1,0 +1,131 @@
+import { after, before, test } from "node:test";
+import { readFile } from "node:fs/promises";
+import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import { doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
+
+let environment;
+const projectId = `demo-piper-rules-${process.pid}`;
+
+before(async () => {
+  environment = await initializeTestEnvironment({
+    projectId,
+    firestore: { rules: await readFile(new URL("../firestore.rules", import.meta.url), "utf8") }
+  });
+  await environment.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await Promise.all([
+      setDoc(doc(db, "users", "owner-a"), {
+        uid: "owner-a", email: "owner-a@example.test", firstName: "A", lastName: "",
+        avatarUrl: "", createdAt: 123, familyGroupId: "a", role: "owner", Admin: "Super_admin"
+      }),
+      setDoc(doc(db, "users", "owner-b"), { familyGroupId: "b", role: "owner", Admin: "user" }),
+      setDoc(doc(db, "users", "viewer-a"), { familyGroupId: "a", role: "viewer", Admin: "user" }),
+      setDoc(doc(db, "users", "editor-a"), { familyGroupId: "a", role: "editor", Admin: "user" }),
+      setDoc(doc(db, "familyGroups", "a"), { name: "A", encryptionKey: "key-a", members: [] }),
+      setDoc(doc(db, "familyGroups", "b"), { name: "B", encryptionKey: "key-b", members: [] }),
+      setDoc(doc(db, "familyGroups", "a", "children", "child-a"), { firstName: "A" }),
+      setDoc(doc(db, "familyGroups", "b", "children", "child-b"), { firstName: "B" }),
+      setDoc(doc(db, "trackerOwners", "child-a"), { familyGroupId: "a" }),
+      setDoc(doc(db, "trackerOwners", "child-b"), { familyGroupId: "b" }),
+      setDoc(doc(db, "trackerOwners", "new"), { familyGroupId: "a" }),
+      setDoc(doc(db, "registrationInvitations", "invite"), { status: "available", expiresAt: 9999999999999 }),
+      setDoc(doc(db, "familyInvitations", "invite"), { familyId: "a", status: "available" })
+    ]);
+  });
+});
+
+test("tracker ownership mappings can only be read by the matching family and never modified by clients", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  await assertSucceeds(getDoc(doc(owner, "trackerOwners", "child-a")));
+  await assertFails(getDoc(doc(owner, "trackerOwners", "child-b")));
+  await assertFails(setDoc(doc(owner, "familyGroups", "a", "children", "child-b"), { firstName: "Forged" }));
+  await assertFails(setDoc(doc(owner, "familyGroups", "a", "children", "unreserved"), { firstName: "Forged" }));
+  await assertFails(getDoc(doc(owner, "trackerOwners", "child-b")));
+  await assertFails(getDocs(collection(owner, "trackerOwners")));
+  await assertFails(setDoc(doc(owner, "trackerOwners", "child-b"), { familyGroupId: "a" }));
+  await assertFails(setDoc(doc(owner, "trackerOwners", "new-owner"), { familyGroupId: "a" }));
+  await assertFails(deleteDoc(doc(owner, "trackerOwners", "child-a")));
+});
+
+after(async () => {
+  if (environment) {
+    await environment.clearFirestore();
+    await environment.cleanup();
+  }
+});
+
+test("family profiles, encryption keys and children are isolated", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  const anonymous = environment.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(owner, "users", "owner-a")));
+  await assertFails(getDoc(doc(owner, "users", "owner-b")));
+  await assertSucceeds(getDoc(doc(owner, "familyGroups", "a")));
+  await assertFails(getDoc(doc(owner, "familyGroups", "b")));
+  await assertSucceeds(getDocs(collection(owner, "familyGroups", "a", "children")));
+  await assertFails(getDocs(collection(owner, "familyGroups", "b", "children")));
+  await assertFails(getDoc(doc(anonymous, "familyGroups", "a")));
+  await assertFails(setDoc(doc(owner, "users", "new"), { familyGroupId: "a", role: "owner" }));
+});
+
+test("profile and family authorization cannot be elevated or reassigned", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  const viewer = environment.authenticatedContext("viewer-a").firestore();
+  await assertSucceeds(updateDoc(doc(owner, "users", "owner-a"), {
+    uid: "owner-a", email: "owner-a@example.test", firstName: "Updated", lastName: "",
+    avatarUrl: "", createdAt: 123, currency: "GBP", selectedDateCategories: ["family"]
+  }));
+  await assertFails(updateDoc(doc(owner, "users", "owner-a"), { email: "other@example.test" }));
+  await assertFails(updateDoc(doc(owner, "users", "owner-a"), { createdAt: 0 }));
+  await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { Admin: "Super_admin" }));
+  await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { role: "owner" }));
+  await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { familyGroupId: "b" }));
+  await assertFails(updateDoc(doc(owner, "familyGroups", "a"), { encryptionKey: "replacement" }));
+  await assertFails(updateDoc(doc(owner, "familyGroups", "a"), { members: [{ uid: "owner-b", role: "owner" }] }));
+  await assertFails(setDoc(doc(viewer, "familyGroups", "a", "children", "new"), { firstName: "X" }));
+  await assertSucceeds(setDoc(doc(owner, "familyGroups", "a", "children", "new"), { firstName: "X" }));
+  await assertFails(setDoc(doc(owner, "familyGroups", "b", "children", "new"), { firstName: "X" }));
+  await assertFails(setDoc(doc(owner, "invites", "invite"), { familyGroupId: "a", email: "x@example.test" }));
+  await assertFails(getDoc(doc(owner, "registrationInvitations", "invite")));
+  await assertFails(updateDoc(doc(owner, "registrationInvitations", "invite"), { status: "available" }));
+  await assertFails(getDoc(doc(environment.unauthenticatedContext().firestore(), "registrationInvitations", "invite")));
+  const familyInvite = doc(owner, "familyInvitations", "invite");
+  await assertFails(getDoc(familyInvite));
+  await assertFails(getDocs(collection(owner, "familyInvitations")));
+  await assertFails(setDoc(doc(owner, "familyInvitations", "new"), { familyId: "a" }));
+  await assertFails(updateDoc(familyInvite, { status: "completed" }));
+  await assertFails(deleteDoc(familyInvite));
+});
+
+test("calendar records are readable by family members and writable only by family editors", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  const editor = environment.authenticatedContext("editor-a").firestore();
+  const viewer = environment.authenticatedContext("viewer-a").firestore();
+  const outsider = environment.authenticatedContext("owner-b").firestore();
+  for (const name of ["calendarSources", "importedEvents", "customEvents"]) {
+    const ownerRef = doc(owner, "familyGroups", "a", name, "event");
+    const editorRef = doc(editor, "familyGroups", "a", name, "event");
+    const viewerRef = doc(viewer, "familyGroups", "a", name, "event");
+    const outsiderRef = doc(outsider, "familyGroups", "a", name, "event");
+    await assertSucceeds(setDoc(ownerRef, { name: "Test" }));
+    await assertSucceeds(getDoc(viewerRef));
+    await assertSucceeds(getDocs(collection(viewer, "familyGroups", "a", name)));
+    await assertSucceeds(updateDoc(editorRef, { name: "Updated" }));
+    await assertFails(setDoc(viewerRef, { name: "Changed" }));
+    await assertFails(getDoc(outsiderRef));
+    await assertFails(setDoc(outsiderRef, { name: "Changed" }));
+    await assertSucceeds(deleteDoc(ownerRef));
+  }
+});
+
+test("device privileges and reward requests respect family roles", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  const viewer = environment.authenticatedContext("viewer-a").firestore();
+  const device = doc(viewer, "familyGroups", "a", "devices", "viewer-device");
+  await assertSucceeds(setDoc(device, { uid: "viewer-a", roleOverride: null, isChildDevice: false, lastSeen: 1 }));
+  await assertFails(updateDoc(device, { roleOverride: "owner" }));
+  await assertSucceeds(updateDoc(device, { lastSeen: 2 }));
+  const request = doc(viewer, "familyGroups", "a", "children", "child-a", "rewardRequests", "request");
+  await assertSucceeds(setDoc(request, { rewardId: "one" }));
+  await assertFails(deleteDoc(request));
+  await assertSucceeds(deleteDoc(doc(owner, "familyGroups", "a", "children", "child-a", "rewardRequests", "request")));
+});

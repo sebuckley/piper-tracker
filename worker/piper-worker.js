@@ -1,5 +1,7 @@
 import { DEFAULT_TEMPLATES } from "./templates/sportsData";
 import { DEFAULT_REWARDS } from "./templates/rewardsData";
+import { authenticateFirebase, AuthorizationError } from "./firebaseIdentity";
+import { familyService } from "./familyService";
 
 // Adds any code-defined rewards missing from GLOBAL_REWARDS (existing entries win)
 async function seedRewards(env) {
@@ -32,6 +34,13 @@ function jsonError(message, status) {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: { ...cors(), "Content-Type": "application/json" }
+  });
+}
+
+function registrationResponse(result) {
+  return new Response(JSON.stringify(result.body), {
+    status: result.status,
+    headers: { ...cors(), "Content-Type": "application/json", "Cache-Control": "no-store" }
   });
 }
 
@@ -115,6 +124,24 @@ export default {
         status: 200,
         headers: { ...cors(), "Content-Type": "text/plain" }
       });
+    }
+
+    if (method === "POST" && path.startsWith("/api/family/")) {
+      const operation = path.slice("/api/family/".length);
+      if (!["create-invitation", "list-invitations", "revoke-invitation", "accept-invitation", "register", "change-member"].includes(operation)) {
+        return jsonError("Not found", 404);
+      }
+      let identity = null;
+      if (operation !== "register") {
+        try {
+          identity = await authenticateFirebase(request, env, fetch, true);
+        } catch (error) {
+          if (error instanceof AuthorizationError) return jsonError(error.message, error.status);
+          console.error(JSON.stringify({ event: "family_authentication_error", code: error?.code || "unknown" }));
+          return jsonError("Authentication service unavailable", 503);
+        }
+      }
+      return registrationResponse(await familyService(request, env, operation, identity));
     }
 
     // ---------------------------------------------------------

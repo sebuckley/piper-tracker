@@ -3,16 +3,15 @@
 import {
   doc,
   getDoc,
-  setDoc,
   updateDoc,
   collection,
   query,
   where,
   getDocs,
-  deleteDoc
 } from "firebase/firestore";
 
 import { db } from "../../hooks/firebaseConfig";
+import { familyRequest } from "../../utils/familyInvitations";
 
 export const createFamilySlice = (set, get) => ({
 
@@ -141,61 +140,17 @@ export const createFamilySlice = (set, get) => ({
   // ---------------------------------------------------------
   // INVITES
   // ---------------------------------------------------------
-  inviteFamilyMember: async (email) => {
-    const { familyGroupId } = get();
-    if (!familyGroupId) return;
-
-    const inviteRef = doc(collection(db, "invites"));
-    await setDoc(inviteRef, {
-      email: email.toLowerCase(),
-      familyGroupId,
-      role: "editor",
-      createdAt: Date.now()
-    });
-
-    return inviteRef.id;
+  inviteFamilyMember: async (email, role = "editor") => {
+    return familyRequest("create-invitation", { email, role });
   },
 
-  acceptInvite: async (uid, email) => {
-    const inviteQuery = query(
-      collection(db, "invites"),
-      where("email", "==", email.toLowerCase())
-    );
+  listFamilyInvitations: async () => familyRequest("list-invitations", {}),
 
-    const inviteSnap = await getDocs(inviteQuery);
-    if (inviteSnap.empty) return false;
+  revokeFamilyInvitation: async id => familyRequest("revoke-invitation", { id }),
 
-    const inviteDoc = inviteSnap.docs[0];
-    const inviteData = inviteDoc.data();
-
-    const { familyGroupId, role } = inviteData;
-
-    const groupRef = doc(db, "familyGroups", familyGroupId);
-    const groupSnap = await getDoc(groupRef);
-    const groupData = groupSnap.exists()
-      ? groupSnap.data()
-      : { members: [] };
-
-    const updatedMembers = [
-      ...groupData.members,
-      { uid, email: email.toLowerCase(), role }
-    ];
-
-    await updateDoc(groupRef, { members: updatedMembers });
-
-    const userRef = doc(db, "users", uid);
-    await updateDoc(userRef, {
-      familyGroupId,
-      role
-    });
-
-    await deleteDoc(inviteDoc.ref);
-
-    set({
-      familyGroupId,
-      familyMembers: updatedMembers
-    });
-
+  acceptInvite: async key => {
+    const result = await familyRequest("accept-invitation", { key });
+    if (result.accepted !== true) throw new Error("The invitation result could not be confirmed. Please retry.");
     return true;
   },
 
@@ -203,20 +158,8 @@ export const createFamilySlice = (set, get) => ({
   // UPDATE MEMBER ROLE
   // ---------------------------------------------------------
   updateFamilyMemberRole: async (memberUid, newRole) => {
-    const { familyGroupId, familyMembers } = get();
-    if (!familyGroupId) return;
-
-    const updatedMembers = familyMembers.map(m =>
-      m.uid === memberUid ? { ...m, role: newRole } : m
-    );
-
-    const groupRef = doc(db, "familyGroups", familyGroupId);
-    await updateDoc(groupRef, { members: updatedMembers });
-
-    const userRef = doc(db, "users", memberUid);
-    await updateDoc(userRef, { role: newRole });
-
-    set({ familyMembers: updatedMembers });
+    await familyRequest("change-member", { uid: memberUid, role: newRole });
+    await get().loadFamilyGroup(get().user.uid);
   },
   
 
