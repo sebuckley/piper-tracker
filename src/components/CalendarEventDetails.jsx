@@ -1,7 +1,19 @@
 import { flightDetails, getCruiseDayEvents } from "../utils/calendarDetails";
 import CogIcon from "./reusable/icons/cog";
+import ClubLogo from "./ClubLogo";
 
 export function CalendarEventIcon({ event, fallback, size="40px" }) {
+  if (event.clubLogo || event.clubIcon) {
+    const numericSize = Number.parseInt(size, 10) || 40;
+    return (
+      <ClubLogo
+        reference={event.clubLogo}
+        icon={event.clubIcon}
+        name={event.clubName}
+        size={numericSize}
+      />
+    );
+  }
   const icon = event.image || event.icon || fallback;
   if (!icon) return null;
   return typeof icon === "string" && (icon.startsWith("./") || icon.startsWith("http"))

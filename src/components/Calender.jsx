@@ -345,6 +345,8 @@ useEffect(() => {
             sportName: sport.name,
             clubName:
               club?.name || "Unknown Club",
+            clubLogo: club?.logo || "",
+            clubIcon: club?.icon || "",
             day: session.day,
             time: session.time,
             duration:
@@ -403,7 +405,10 @@ const mappedClubEvents = useMemo(() => {
         event.childId === activeChild &&
         event.startDate
     )
-    .map((event) => ({
+    .map((event) => {
+      const sport = sports.find((item) => item.id === event.sportId);
+      const club = sport?.clubs?.find((item) => item.id === event.clubId);
+      return {
       ...event,
 
       id: `club-event-${event.id}`,
@@ -423,6 +428,9 @@ const mappedClubEvents = useMemo(() => {
 
       eventType: event.type,
       icon: event.icon,
+      clubLogo: club?.logo || "",
+      clubIcon: club?.icon || "",
+      clubName: club?.name || event.clubName || "",
 
       source: "clubEvent",
       sourceType: "clubEvent",
@@ -442,8 +450,9 @@ const mappedClubEvents = useMemo(() => {
       },
 
       show: true,
-    }));
-}, [clubEvents, activeChild]);
+      };
+    });
+}, [clubEvents, activeChild, sports]);
 
 const {
   events: calendarEvents,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import SessionForm from "./SessionForm";
 import { useAppStore } from "../../../store/useAppStore";
+import ClubLogo from "../../ClubLogo";
 
 /* =========================================================
    DESIGN
@@ -366,23 +367,12 @@ function SessionCard({
         }}
       >
         <div className="d-flex align-items-center gap-3">
-          <div
-            aria-hidden="true"
-            style={{
-              width: 48,
-              height: 48,
-              minWidth: 48,
-              borderRadius: 13,
-              background: C.white,
-              border: `1px solid ${C.purpleBorder}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 24,
-            }}
-          >
-            🏟️
-          </div>
+          <ClubLogo
+            reference={club?.logo}
+            icon={club?.icon}
+            name={clubName}
+            size={48}
+          />
 
           <div style={{ minWidth: 0, flex: 1 }}>
             <div

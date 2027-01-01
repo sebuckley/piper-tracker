@@ -3,6 +3,7 @@ import { useAppStore } from "../../store/useAppStore";
 import SportLevelsEditor from "./SportsManage/SportsLevels";
 import ClubCard from "./SportsManage/ClubCard";
 import { DEFAULT_UI_LABELS } from "../../utils/DEFAULT_LABELS";
+import ClubLogo from "../ClubLogo";
 
 /* =========================================================
    DESIGN
@@ -457,23 +458,12 @@ function SessionCard({
         }}
       >
         <div className="d-flex align-items-center gap-3">
-          <div
-            aria-hidden="true"
-            style={{
-              width: 48,
-              height: 48,
-              minWidth: 48,
-              borderRadius: 13,
-              background: C.white,
-              border: `1px solid ${C.purpleBorder}`,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 24,
-            }}
-          >
-            🏟️
-          </div>
+          <ClubLogo
+            reference={club?.logo}
+            icon={club?.icon}
+            name={clubName}
+            size={48}
+          />
 
           <div
             style={{
