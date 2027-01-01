@@ -56,13 +56,13 @@ const SOCIAL_BASE_URLS = {
 };
 
 const SOCIAL_ICONS = {
-  Facebook: "📘",
-  Instagram: "📷",
-  "Twitter / X": "𝕏",
-  TikTok: "🎵",
-  YouTube: "▶️",
-  Snapchat: "👻",
-  LinkedIn: "💼",
+  Facebook: "bi-facebook",
+  Instagram: "bi-instagram",
+  "Twitter / X": "bi-twitter-x",
+  TikTok: "bi-tiktok",
+  YouTube: "bi-youtube",
+  Snapchat: "bi-snapchat",
+  LinkedIn: "bi-linkedin",
 };
 
 function getSocialUrl(platform, handle) {
@@ -776,7 +776,7 @@ export default function ClubCard({
           {/* SOCIAL MEDIA */}
 
           {socials.length > 0 && (
-            <div className="col-12 col-lg-4">
+            <div className="col-12 text-center">
               <div
                 className="small fw-semibold mb-2"
                 style={{ color: C.navy }}
@@ -784,7 +784,7 @@ export default function ClubCard({
                 Social Media
               </div>
 
-              <div className="d-flex flex-wrap gap-2">
+              <div className="d-flex flex-wrap justify-content-center gap-2">
                 {socials.map((social, index) => {
                   const url = getSocialUrl(
                     social.platform,
@@ -811,11 +811,14 @@ export default function ClubCard({
                         border: `1px solid ${C.purpleBorder}`,
                         borderRadius: 11,
                         color: C.purple,
-                        fontSize: 19,
+                        fontSize: 20,
                         textDecoration: "none",
                       }}
                     >
-                      {SOCIAL_ICONS[social.platform] || "🔗"}
+                      <i
+                        className={`bi ${SOCIAL_ICONS[social.platform] || "bi-link-45deg"}`}
+                        aria-hidden="true"
+                      />
                     </a>
                   );
                 })}
