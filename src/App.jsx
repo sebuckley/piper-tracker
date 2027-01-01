@@ -71,6 +71,8 @@ import FooterPublic from "./components/FooterPublic";
 import FeedbackWidget from "./components/feedback/FeedbackWidget";
 import FeedbackAdmin from "./components/feedback/FeedbackAdmin";
 import { isSuperAdminUser } from "./utils/adminAccess";
+import useActivityHeartbeat from "./hooks/useActivityHeartbeat";
+import AdminUsers from "./components/settings/AdminUsers";
 
 async function logLoginStep(label, action) {
   const start = Date.now();
@@ -157,6 +159,7 @@ export default function App() {
   const user = useAppStore(s => s.user);
   const authLoading = useAppStore(s => s.authLoading);
   const initAuth = useAppStore(s => s.initAuth);
+  useActivityHeartbeat(Boolean(user));
 
   useEffect(() => {
     const readInvitation = () => setFamilyInvitationKey(
@@ -437,6 +440,7 @@ export default function App() {
             <Route element={<SuperAdminRoutes />}>
               <Route path="/settings/admin" element={<AdminPanel />} />
               <Route path="/settings/admin/feedback" element={<FeedbackAdmin />} />
+              <Route path="/settings/admin/users" element={<AdminUsers />} />
               <Route path="/settings/admin/approve-sports" element={<AdminApproveSports />} />
               <Route path="/settings/admin/approveskills" element={<AdminApproveSkills />} />
               <Route path="/settings/admin/approveroutines" element={<AdminApproveRoutines />} />

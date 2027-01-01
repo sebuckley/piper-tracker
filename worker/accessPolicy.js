@@ -26,6 +26,8 @@ export function routePolicy(method, path) {
   if (method === "POST" && path === "/api/registration/tracker-reservations") return { access: "editor" };
   if (method === "GET" && reads.has(path)) return { access: "member" };
   if (method === "POST" && path === "/api/feedback") return { access: "member" };
+  if (method === "POST" && path === "/api/activity/heartbeat") return { access: "member" };
+  if (method === "GET" && path === "/api/admin/users") return { access: "admin" };
   if ((method === "GET" && path === "/api/feedback") ||
       (method === "PATCH" && feedbackItem.test(path)) ||
       (method === "PATCH" && feedbackTester.test(path)) ||

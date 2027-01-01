@@ -80,6 +80,7 @@ test("profile and family authorization cannot be elevated or reassigned", async 
   await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { role: "owner" }));
   await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { familyGroupId: "b" }));
   await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { betaTester: true }));
+  await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { lastActiveAt: Date.now() }));
   await assertFails(updateDoc(doc(owner, "familyGroups", "a"), { encryptionKey: "replacement" }));
   await assertFails(updateDoc(doc(owner, "familyGroups", "a"), { members: [{ uid: "owner-b", role: "owner" }] }));
   await assertFails(setDoc(doc(viewer, "familyGroups", "a", "children", "new"), { firstName: "X" }));
