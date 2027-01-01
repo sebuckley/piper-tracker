@@ -110,6 +110,30 @@ async function uploadChild(request, env, principal, db, childId) {
   }
 }
 
+async function uploadClub(request, env, principal, clubLogoId) {
+  if (!["owner", "editor"].includes(principal.role)) {
+    throw new ImageError(403, "Only family owners or editors can upload club logos.");
+  }
+  if (!validId(clubLogoId)) throw new ImageError(400, "Invalid club logo ID.");
+  const key = `clubs/${clubLogoId}/logo`;
+  const existing = await env.PROFILE_MEDIA.head(key);
+  if (existing && existing.customMetadata?.ownerUid !== principal.uid) {
+    throw new ImageError(403, "That logo belongs to another user.");
+  }
+  const { bytes, contentType } = await readAndValidateImage(request);
+  await env.PROFILE_MEDIA.put(key, bytes, {
+    httpMetadata: { contentType },
+    customMetadata: {
+      ownerType: "club",
+      ownerUid: principal.uid,
+      familyId: principal.familyId
+    }
+  });
+  return json({
+    avatarUrl: `/api/profile-images/club/${encodeURIComponent(clubLogoId)}`
+  });
+}
+
 async function readImage(env, db, principal, type, id) {
   let image;
   let key;
@@ -128,13 +152,15 @@ async function readImage(env, db, principal, type, id) {
       result: await transaction.get(`users/${id}`, ["avatarKey"])
     }));
     key = ownProfile?.avatarKey;
-  } else {
+  } else if (type === "child") {
     await checkFamilyChild(db, principal.familyId, id);
     const child = await db.transaction(async transaction => ({
       writes: [],
       result: await transaction.get(`familyGroups/${principal.familyId}/children/${id}`, ["avatarKey"])
     }));
     key = child?.avatarKey;
+  } else {
+    key = `clubs/${id}/logo`;
   }
   if (!key) throw new ImageError(404, "No profile image is available.");
   image = await env.PROFILE_MEDIA.get(key);
@@ -154,10 +180,23 @@ async function removeImage(env, db, principal, type, id) {
   if (type === "user") {
     if (id !== principal.uid) throw new ImageError(403, "You can only remove your own image.");
     path = `users/${principal.uid}`;
-  } else {
+  } else if (type === "child") {
     if (!["owner", "editor"].includes(principal.role)) throw new ImageError(403, "Only family owners or editors can remove child images.");
     await checkFamilyChild(db, principal.familyId, id);
     path = `familyGroups/${principal.familyId}/children/${id}`;
+  } else {
+    if (!["owner", "editor"].includes(principal.role) && principal.admin !== "Super_admin") {
+      throw new ImageError(403, "Only family owners, editors or Super Admins can remove club logos.");
+    }
+    const key = `clubs/${id}/logo`;
+    const current = await env.PROFILE_MEDIA.head(key);
+    if (!current) throw new ImageError(404, "Club logo was not found.");
+    if (current.customMetadata?.ownerUid !== principal.uid &&
+        principal.admin !== "Super_admin") {
+      throw new ImageError(403, "That logo belongs to another user.");
+    }
+    await env.PROFILE_MEDIA.delete(key);
+    return json({ avatarUrl: "" });
   }
   const current = await db.transaction(async transaction => ({
     writes: [],
@@ -174,15 +213,18 @@ export async function profileImageService(request, env, principal, path) {
       throw new ImageError(401, "Authentication required.");
     }
     if (!env.PROFILE_MEDIA) throw new ImageError(503, "Profile image storage is not configured.");
-    const token = await serviceAccessToken(env);
-    const db = new ServiceFirestore(env, token);
-    const match = /^\/api\/profile-images\/(user|child)\/([^/]+)$/.exec(path);
+    const match = /^\/api\/profile-images\/(user|child|club)\/([^/]+)$/.exec(path);
     if (!match) throw new ImageError(404, "Not found");
     const [, type, id] = match;
+    let db = null;
+    if (type !== "club") {
+      const token = await serviceAccessToken(env);
+      db = new ServiceFirestore(env, token);
+    }
     if (request.method === "PUT") {
-      return await (type === "user"
-        ? uploadUser(request, env, principal, db, id)
-        : uploadChild(request, env, principal, db, id));
+      if (type === "user") return await uploadUser(request, env, principal, db, id);
+      if (type === "child") return await uploadChild(request, env, principal, db, id);
+      return await uploadClub(request, env, principal, id);
     }
     if (request.method === "GET") return await readImage(env, db, principal, type, id);
     if (request.method === "DELETE") return await removeImage(env, db, principal, type, id);

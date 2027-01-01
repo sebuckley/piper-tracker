@@ -5,6 +5,7 @@ import {
   resizeProfileImage,
   validateProfileImage,
 } from "../utils/profileImage";
+import useProfileImage from "../hooks/useProfileImage";
 
 export default function ProfileImagePicker({
   imageUrl = "",
@@ -13,6 +14,8 @@ export default function ProfileImagePicker({
   onUpload,
   onRemove,
   size = 160,
+  shape = "circle",
+  imageType = "photo",
 }) {
   const inputId = useId();
   const [preview, setPreview] = useState("");
@@ -25,6 +28,7 @@ export default function ProfileImagePicker({
   const [y, setY] = useState(50);
   const [imageAspect, setImageAspect] = useState(1);
   const drag = useRef(null);
+  const resolvedImageUrl = useProfileImage(imageUrl);
 
   useEffect(() => () => {
     if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
@@ -93,7 +97,8 @@ export default function ProfileImagePicker({
   };
 
   const cropFrame = getProfileCropFrame(imageAspect, 1, zoom);
-  const shownImage = preview || imageUrl;
+  const shownImage = preview || resolvedImageUrl;
+  const frameRadius = shape === "square" ? 16 : "50%";
   return (
     <div className="text-center">
       <div
@@ -101,7 +106,7 @@ export default function ProfileImagePicker({
           width: size,
           height: size,
           margin: "0 auto 12px",
-          borderRadius: "50%",
+          borderRadius: frameRadius,
           overflow: "hidden",
           border: "3px solid #b300ff",
           background: "#ff5ca8",
@@ -113,7 +118,7 @@ export default function ProfileImagePicker({
         {shownImage ? (
           <img
             src={shownImage}
-            alt={`${label} profile`}
+            alt={`${label} ${imageType}`}
             style={{ width: "100%", height: "100%", objectFit: "cover" }}
           />
         ) : (
@@ -136,7 +141,7 @@ export default function ProfileImagePicker({
           disabled={busy}
           onClick={() => document.getElementById(inputId)?.click()}
         >
-          {busy ? "Saving…" : shownImage ? "Change photo" : "Add photo"}
+          {busy ? "Saving…" : shownImage ? `Change ${imageType}` : `Add ${imageType}`}
         </button>
         {shownImage && onRemove && (
           <button
@@ -162,7 +167,7 @@ export default function ProfileImagePicker({
       </div>
       {error && <div className="text-danger small mt-2" role="alert">{error}</div>}
       <div className="small text-muted mt-2">
-        Large photos are automatically resized and compressed after you choose the crop.
+        Large {imageType}s are automatically resized and compressed after you choose the crop.
       </div>
       {pendingFile && (
         <div
@@ -227,7 +232,9 @@ export default function ProfileImagePicker({
                   position: "absolute",
                   inset: 0,
                   background:
-                    "radial-gradient(circle at center, transparent 0 69.5%, rgba(15,23,42,0.58) 70%)",
+                    shape === "circle"
+                      ? "radial-gradient(circle at center, transparent 0 69.5%, rgba(15,23,42,0.58) 70%)"
+                      : "rgba(15,23,42,0.18)",
                   pointerEvents: "none",
                 }}
               />
@@ -236,7 +243,7 @@ export default function ProfileImagePicker({
                 style={{
                   position: "absolute",
                   inset: 2,
-                  borderRadius: "50%",
+                  borderRadius: shape === "circle" ? "50%" : 14,
                   border: "2px solid rgba(255,255,255,0.95)",
                   pointerEvents: "none",
                 }}

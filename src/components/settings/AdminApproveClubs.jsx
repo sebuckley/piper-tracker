@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAdminApprovals } from "./useAdminApprovals";
 import AdminApprovalStatus from "./AdminApprovalStatus";
 import Breadcrumb from "../reusable/Breadcrumb";
+import ClubLogo from "../ClubLogo";
 
 export default function AdminApproveClubs() {
   const { environment, adminLink, data, setData, error, busy, runAction, retry } = useAdminApprovals(["/api/pending/clubs", "/api/pending/club-updates"]);
@@ -134,17 +135,7 @@ export default function AdminApproveClubs() {
 
               {/* ⭐ Club Logo */}
               {club.logo && (
-                <img
-                  src={club.logo}
-                  alt="Club Logo"
-                  style={{
-                    width: "80px",
-                    height: "80px",
-                    objectFit: "cover",
-                    borderRadius: "12px",
-                    border: "1px solid #e6e6e6"
-                  }}
-                />
+                <ClubLogo reference={club.logo} name={club.name} size={80} />
               )}
 
               <div>
@@ -265,17 +256,26 @@ export default function AdminApproveClubs() {
         </div>
       )}
 
-      {pendingUpdates.map(item => (
-       
+      {pendingUpdates.map(item => {
+        const displayUpdates = Object.fromEntries(
+          Object.entries(item.updates || {}).filter(([key]) => key !== "logo")
+        );
+        return (
         <div key={item.id} className="p-3 mb-3" style={{
           borderRadius: "16px",
           border: "1px solid #e6e6e6",
           backgroundColor: "#ffffff"
         }}>
-           {console.log(item)}
           <strong style={{ color: "#b300ff", fontSize: "18px" }}>
             {item.clubName}
           </strong>
+
+          {item.updates?.logo && (
+            <div className="mt-3">
+              <div className="small fw-semibold mb-2">Proposed logo</div>
+              <ClubLogo reference={item.updates.logo} name={item.clubName} size={80} />
+            </div>
+          )}
 
           <div className="mt-2" style={{ color: "#1f2a44" }}>
             <strong>Updated Fields:</strong>
@@ -285,7 +285,7 @@ export default function AdminApproveClubs() {
               borderRadius: "12px",
               border: "1px solid #e6e6e6"
             }}>
-              {JSON.stringify(item.updates, null, 2)}
+              {JSON.stringify(displayUpdates, null, 2)}
             </pre>
 
             <strong>Submitted by:</strong> {item.submittedBy}<br />
@@ -321,7 +321,8 @@ export default function AdminApproveClubs() {
             </button>
           </div>
         </div>
-      ))}
+        );
+      })}
 
       {feedback && (
         <div className="p-3 mt-3" style={{

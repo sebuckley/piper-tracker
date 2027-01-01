@@ -27,7 +27,7 @@ export function routePolicy(method, path) {
   if (method === "GET" && reads.has(path)) return { access: "member" };
   if (method === "POST" && path === "/api/feedback") return { access: "member" };
   if (method === "POST" && path === "/api/activity/heartbeat") return { access: "member" };
-  if (/^\/api\/profile-images\/(?:user|child)\/[^/]+$/.test(path) &&
+  if (/^\/api\/profile-images\/(?:user|child|club)\/[^/]+$/.test(path) &&
       ["GET", "PUT", "DELETE"].includes(method)) return { access: "member" };
   if (method === "GET" && path === "/api/admin/users") return { access: "admin" };
   if ((method === "GET" && path === "/api/feedback") ||

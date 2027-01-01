@@ -10,6 +10,10 @@ export default function useProfileImage(reference = "") {
       queueMicrotask(() => setUrl(""));
       return;
     }
+    if (/^(?:blob:|data:|https?:\/\/)/i.test(reference)) {
+      queueMicrotask(() => setUrl(reference));
+      return;
+    }
     let active = true;
     let objectUrl = "";
     (async () => {

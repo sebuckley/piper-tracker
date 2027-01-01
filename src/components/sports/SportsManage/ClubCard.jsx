@@ -1,6 +1,7 @@
 import { formatAddress } from "../../../utils/formatAddress";
 import ClubEvents from "./ClubEvents";
 import ClubClosures from "./ClubClosures";
+import ClubLogo from "../../ClubLogo";
 
 /* =========================================================
    DESIGN
@@ -640,23 +641,7 @@ export default function ClubCard({
               flex: "1 1 220px",
             }}
           >
-            <div
-              aria-hidden="true"
-              style={{
-                width: 54,
-                height: 54,
-                minWidth: 54,
-                borderRadius: 15,
-                background: C.white,
-                border: `1px solid ${C.purpleBorder}`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 27,
-              }}
-            >
-              🏟️
-            </div>
+            <ClubLogo reference={club.logo} name={club.name} />
 
             <div style={{ minWidth: 0 }}>
               <h4

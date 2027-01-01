@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppStore } from "../../../store/useAppStore";
-import { formatAddress } from "../../../utils/formatAddress";
+import ProfileImagePicker from "../../ProfileImagePicker";
+import { uploadProfileImage } from "../../../utils/profileImageApi";
 
 export default function ClubForm({ sport, editingClub, close, initialName = "" }) {
   const { addClub, updateClub } = useAppStore();
@@ -22,19 +23,7 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
 
   /* ⭐ Logo */
   const [logo, setLogo] = useState(editingClub?.logo || null);
-  const [logoPreview, setLogoPreview] = useState(editingClub?.logo || null);
-
-  const handleLogoUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      setLogo(reader.result);       // base64 string
-      setLogoPreview(reader.result);
-    };
-    reader.readAsDataURL(file);
-  };
+  const [logoId] = useState(() => crypto.randomUUID());
 
   /* ⭐ Address fields */
   const [line1, setLine1] = useState(editingClub?.address?.line1 || "");
@@ -108,6 +97,7 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
   /* ⭐ Save */
   const save = () => {
     const payload = {
+      id: editingClub?.id,
       name: clubName.trim(),
       logo: logo || null,
       sport: sport.name,
@@ -155,33 +145,21 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
       />
 
       {/* ⭐ Logo Upload */}
-      <label className="form-label" style={{ color: "#1f2a44", fontWeight: 600 }}>
-        Club Logo
-      </label>
-
-      <input
-        type="file"
-        accept="image/*"
-        className="form-control mb-3"
-        onChange={handleLogoUpload}
-        style={{ borderRadius: "12px" }}
-      />
-
-      {logoPreview && (
-        <div className="mb-3">
-          <img
-            src={logoPreview}
-            alt="Club Logo"
-            style={{
-              width: "100px",
-              height: "100px",
-              objectFit: "cover",
-              borderRadius: "12px",
-              border: "1px solid #e6e6e6"
-            }}
-          />
-        </div>
-      )}
+      <div className="mb-3">
+        <ProfileImagePicker
+          imageUrl={logo || ""}
+          initials="🏟️"
+          label="club"
+          size={120}
+          shape="square"
+          imageType="logo"
+          onUpload={async (file) => {
+            const logoUrl = await uploadProfileImage("club", logoId, file);
+            setLogo(logoUrl);
+          }}
+          onRemove={() => setLogo(null)}
+        />
+      </div>
 
       {/* ⭐ Email */}
       <input

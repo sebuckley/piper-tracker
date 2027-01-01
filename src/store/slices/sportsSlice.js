@@ -607,7 +607,7 @@ deleteTemplate: async (id) => {
     if (!childId) return;
 
     const newClub = {
-      id: nanoid(),
+      id: clubData.id || nanoid(),
       name: clubData.name || "",
       logo: clubData.logo || null,
       sport: clubData.sport || "",
