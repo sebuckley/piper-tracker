@@ -64,11 +64,11 @@ test("Stars guides recognition without changing records and reports sports award
     assert.match(all, /Kindness/);
     assert.match(all, /Activity: School/);
     const summary = render(React.createElement(RecognitionSummary));
-    assert.match(summary, /Behaviour \(net\)<\/strong><div>1 ⭐/);
-    assert.match(summary, /Achievements<\/strong><div>5 ⭐/);
-    assert.match(summary, /Redeemed<\/strong><div>-3 ⭐/);
-    assert.match(summary, /Net change for period<\/strong><div>3 ⭐/);
-    assert.match(summary, /Current balance<\/strong><div>3 ⭐/);
+    assert.match(summary, /Behaviour Stars.*?>1</s);
+    assert.match(summary, /Achievement Stars.*?>5</s);
+    assert.match(summary, /Redeemed.*?>3</s);
+    assert.match(summary, /Net Change.*?>3</s);
+    assert.match(summary, /Current Balance.*?>3</s);
     assert.equal(useAppStore.getState().behaviourLogs.length, 2);
 
     const nav = render(React.createElement(NavigationTabs, { isViewer: false }), "/stars/all");

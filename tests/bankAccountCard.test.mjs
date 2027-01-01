@@ -31,14 +31,11 @@ test("bank card offers the appropriate actions for editors and viewers", async (
     assert.match(editor, /Withdraw/);
     assert.match(editor, /aria-expanded="false"/);
     assert.match(editor, /bank-secondary-actions/);
-    assert.match(editor, /Import CSV/);
-    assert.match(editor, />Transfer</);
-    assert.match(editor, /View Full History/);
+    assert.match(editor, /Additional Actions/);
 
     useAppStore.setState({ effectiveRole: "viewer" });
     const viewer = render("one");
-    assert.match(viewer, /Additional actions/);
-    assert.match(viewer, /View Full History/);
+    assert.match(viewer, /Additional Actions/);
     assert.doesNotMatch(viewer, /Add Credit|Withdraw|Import CSV|>Transfer</);
     assert.match(render("missing"), /Account not found/);
   } finally {

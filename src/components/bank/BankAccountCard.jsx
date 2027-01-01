@@ -108,61 +108,6 @@ function getGoalProgress(goal) {
   };
 }
 
-function findAccountGoals(state, accountId) {
-
-  const accountNumber = state.bankAccounts?.[accountId];
-
-  console.log(accountNumber);
-
-  const collections = [
-    state.goals,
-  ];
-
-  console.log(collections);
-
-  const matching = [];
-  const seen = new Set();
-
-  for (const collection of collections) {
-    for (const goal of asArray(collection)) {
-      if (!goal || typeof goal !== "object") continue;
-
-      const goalAccountId =
-        goal.accountId ??
-        goal.bankAccountId ??
-        goal.linkedAccountId;
-
-      if (
-        goalAccountId !== undefined &&
-        String(goalAccountId) !== String(accountId)
-      ) {
-        continue;
-      }
-
-      // Top-level collections require an account association.
-      if (
-        goalAccountId === undefined &&
-        collection !== accountNumber?.goals &&
-        collection !== accountNumber?.savingsGoals
-      ) {
-        continue;
-      }
-
-      const identity =
-        goal.id ??
-        goal.goalId ??
-        `${goal.name || goal.title}:${goal.targetAmount}`;
-
-      if (seen.has(identity)) continue;
-
-      seen.add(identity);
-      matching.push(goal);
-    }
-  }
-
-  return matching;
-}
-
 export default function BankAccountCard({ accountId }) {
   const getAccount = useAppStore(
     (state) => state.getAccount
@@ -760,6 +705,7 @@ export default function BankAccountCard({ accountId }) {
 
       {/* RECENT ACTIVITY */}
       <div
+        className={`bank-secondary-actions${showAdditionalActions ? " is-open" : ""}`}
         style={{
           borderTop: `1px solid ${COLORS.border}`,
           paddingTop: 18,

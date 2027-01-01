@@ -102,6 +102,15 @@ export function StarsHome() {
             Give Recognition
           </h3>
 
+          <div className="mb-3">
+            <Link
+              to="/stars/give"
+              className="btn app-btn-secondary"
+            >
+              Choose recognition type
+            </Link>
+          </div>
+
           <div className="row g-3 mb-4">
             <div className="col-md-4">
               <Link
@@ -191,6 +200,13 @@ export function StarsHome() {
           className="btn app-btn-secondary"
         >
           Recognition Summary
+        </Link>
+
+        <Link
+          to="/stars/sports/history"
+          className="btn app-btn-secondary"
+        >
+          Sports History
         </Link>
 
         <Link

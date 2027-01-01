@@ -21,7 +21,7 @@ test("mobile navigation starts closed and respects the user's role", async () =>
     assert.match(owner, /href="\/settings"/);
     assert.match(owner, /href="\/stars"/);
     assert.match(owner, /href="\/calendar"/);
-    assert.doesNotMatch(owner, /href="\/profile"/);
+    assert.match(owner, /href="\/profile"/);
     assert.doesNotMatch(owner, /href="\/behaviour"/);
     assert.match(owner, />Logout<\/button>/);
 

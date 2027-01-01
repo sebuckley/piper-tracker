@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Star, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 
 export default function NavigationTabs({ isViewer, mobile = false, onNavigate }) {
@@ -13,8 +13,10 @@ export default function NavigationTabs({ isViewer, mobile = false, onNavigate })
     ["/calendar", "Calendar"],
     ["/bank", "Bank Accounts"],
     ["/chores", "Chores"],
+    ["/rewards", "Rewards"],
     ...(!isViewer ? [
-      ["/settings", "Settings"]
+      ["/settings", "Settings"],
+      ["/profile", "Profile"]
     ] : [])
   ];
 
@@ -42,6 +44,7 @@ export default function NavigationTabs({ isViewer, mobile = false, onNavigate })
               >
                 <Link
                   to="/stars"
+                  aria-current={isActive ? "page" : undefined}
                   onClick={() => {
                     setShowStarsMenu(false);
                     onNavigate?.();

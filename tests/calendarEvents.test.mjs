@@ -477,7 +477,7 @@ test("week cards use the primary event icon and location, including on activity-
   assert.ok(html.indexOf("Lapland") < html.indexOf("Skiing"));
   assert.match(html, /class="calendar-week-title" title="Long holiday name"/);
   const activityOnly = render([{ id: "activity", name: "Skiing", image: "⛷️", time: "12:00", date, isAllDay: false }]);
-  assert.match(activityOnly, /class="calendar-week-icon"><span aria-hidden="true">⛷️<\/span>/);
+  assert.match(activityOnly, /class="calendar-week-icon"><span[^>]*>⛷️<\/span>/);
   assert.match(activityOnly, /class="calendar-week-title" title="Skiing">Skiing<\/span>/);
   assert.match(activityOnly, /class="calendar-week-activity-heading"[^>]*>.*?<div title="Skiing"[^>]*>Skiing<\/div>/);
 });
@@ -992,7 +992,7 @@ test("dashboard and calendar routes share day events and link to calendar import
       initialEntries: [entry],
     }, createElement(component)));
     const dashboard = render(Dashboard, "/");
-    assert.match(dashboard, /Day Calendar/);
+    assert.match(dashboard, /What&#x27;s on today/);
     assert.match(dashboard, /Dashboard event/);
     assert.match(dashboard, /href="\/calendar"[^>]*>View full calendar/);
     assert.doesNotMatch(dashboard, /Weekly Activity Calendar/);
@@ -1349,7 +1349,7 @@ test("day view shows overlapping all-day events and keeps multi-day events on la
   assert.match(firstDay, />Trip</);
   assert.doesNotMatch(firstDay, /aria-label="Next events"/);
   assert.match(renderDay(2), /Trip/);
-  assert.match(renderDay(3), /No activities or events/);
+  assert.match(renderDay(3), /Nothing planned today/);
 });
 
 test("all-day themes recognize custom, imported and religious event categories", () => {
@@ -1374,7 +1374,7 @@ test("school return markers have their own theme in day and week views", () => {
   assert.match(renderToStaticMarkup(createElement(CalendarToday, props)), /background:#eef2ff/);
   const week = renderToStaticMarkup(createElement(CalendarWeek, props));
   assert.match(week, /background:#eef2ff/);
-  assert.match(week, /class="calendar-week-icon"><span aria-hidden="true">🎒<\/span>/);
+  assert.match(week, /class="calendar-week-icon"><span[^>]*>🎒<\/span>/);
 });
 
 test("family holidays outrank bank holidays, which outrank school holidays", () => {

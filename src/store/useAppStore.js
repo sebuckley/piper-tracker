@@ -1,5 +1,4 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 
 import { createAuthSlice } from "./slices/authStoreSlice"; 
 import { createChildrenSlice } from "./slices/childSlice";

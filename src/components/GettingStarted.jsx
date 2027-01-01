@@ -171,7 +171,9 @@ const dismissGettingStarted = () => {
       gettingStartedKey(uid),
       "1"
     );
-  } catch {}
+  } catch (error) {
+    console.warn("Could not persist getting-started dismissal", error);
+  }
 
   setDismissedGettingStarted(true);
 };
@@ -182,7 +184,9 @@ const dismissInviteFamily = () => {
       inviteFamilyKey(uid),
       "1"
     );
-  } catch {}
+  } catch (error) {
+    console.warn("Could not persist invitation dismissal", error);
+  }
 
   setDismissedInviteFamily(true);
 };
