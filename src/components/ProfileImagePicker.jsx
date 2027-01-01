@@ -106,6 +106,9 @@ export default function ProfileImagePicker({
         )}
       </div>
       {error && <div className="text-danger small mt-2" role="alert">{error}</div>}
+      <div className="small text-muted mt-2">
+        Large photos are automatically cropped to a square and compressed before upload.
+      </div>
     </div>
   );
 }
