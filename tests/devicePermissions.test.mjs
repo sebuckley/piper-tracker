@@ -27,6 +27,33 @@ test("viewer pages retain browsing and requests but hide mutation controls", asy
       effectiveRole: "viewer",
       sportsClasses: [{ id: "s", templateId: "sport", name: "Dance", classSessions: [], categories: [], uiLabels: {} }]
     });
+
+    test("mobile navigation uses the same role restrictions as desktop navigation", async () => {
+      const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
+      try {
+        const React = (await import("react")).default;
+        const { renderToStaticMarkup } = await import("react-dom/server");
+        const { MemoryRouter } = await import("react-router-dom");
+        const { useAppStore } = await server.ssrLoadModule("/src/store/useAppStore.js");
+        const { default: Header } = await server.ssrLoadModule("/src/components/Header.jsx");
+        useAppStore.setState({ effectiveRole: "viewer", userProfile: {}, children: [], activeChild: null });
+        useAppStore.getInitialState = useAppStore.getState;
+        const render = () => renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(Header)));
+        const viewer = render();
+        assert.match(viewer, /aria-label="Menu" aria-expanded="false" aria-controls="mobile-navigation"/);
+        assert.match(viewer, /id="mobile-navigation"[^>]*hidden=""/);
+        assert.match(viewer, />Dashboard<\/a>/);
+        assert.match(viewer, />Rewards<\/a>/);
+        assert.match(viewer, />Logout<\/button>/);
+        assert.doesNotMatch(viewer, />Settings<\/a>|>Profile<\/a>/);
+        useAppStore.setState({ effectiveRole: "owner" });
+        const owner = render();
+        assert.match(owner, />Settings<\/a>/);
+        assert.match(owner, />Profile<\/a>/);
+      } finally {
+        await server.close();
+      }
+    });
     useAppStore.getInitialState = useAppStore.getState;
     const render = element => renderToStaticMarkup(React.createElement(MemoryRouter, null, element));
     const sports = render(React.createElement(SportsClasses));

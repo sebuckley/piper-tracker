@@ -47,8 +47,8 @@ test("family invitations preserve existing families and grant only intended memb
       headers: { "Content-Type": "application/json", ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
       body: JSON.stringify(body)
     }), env);
-    const invite = async (address, role = "editor") => {
-      const response = await send("create-invitation", { email: address, role }, ownerToken);
+    const invite = async (address, role = "editor", extra = {}) => {
+      const response = await send("create-invitation", { email: address, role, ...extra }, ownerToken);
       assert.equal(response.status, 200);
       const result = await response.json();
       const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(result.key))).toString("hex");
@@ -62,7 +62,8 @@ test("family invitations preserve existing families and grant only intended memb
     await accounts.createUser({ uid: existingUid, email: email("existing"), password, emailVerified: true });
     const existingToken = await token(email("existing"));
     assert.equal((await send("create-invitation", { email: email("x"), role: "editor" }, existingToken)).status, 403);
-    const first = await invite(email("existing"));
+    const first = await invite(email("existing"), "editor", { relationship: "Grandparent", knownAs: " Nana " });
+    assert.equal((await send("create-invitation", { email: email("bad"), role: "editor", relationship: "Overlord" }, ownerToken)).status, 400);
     const listing = await (await send("list-invitations", {}, ownerToken)).json();
     assert.ok(listing.invitations.some(item => item.id === first.hash));
     assert.equal((await send("accept-invitation", { key: first.key }, ownerToken)).status, 403);
@@ -74,6 +75,14 @@ test("family invitations preserve existing families and grant only intended memb
     refs.push(db.doc(`users/${existingUid}`));
     assert.equal((await db.doc(`users/${existingUid}`).get()).data().familyGroupId, familyId);
     assert.equal((await db.doc(`familyGroups/${familyId}`).get()).data().members.filter(m => m.uid === existingUid).length, 1);
+    const joined = (await db.doc(`familyGroups/${familyId}`).get()).data().members.find(m => m.uid === existingUid);
+    assert.equal(joined.relationshipRole, "Grandparent");
+    assert.equal(joined.knownAs, "Nana");
+    assert.equal((await send("update-my-relationship", { relationship: "Aunt", knownAs: "Auntie Sarah" }, existingToken)).status, 200);
+    const updatedMember = (await db.doc(`familyGroups/${familyId}`).get()).data().members.find(m => m.uid === existingUid);
+    assert.deepEqual([updatedMember.role, updatedMember.relationshipRole, updatedMember.knownAs], ["editor", "Aunt", "Auntie Sarah"]);
+    assert.equal((await send("update-my-relationship", { relationship: "Overlord" }, existingToken)).status, 400);
+    assert.equal((await send("update-my-relationship", { relationship: "Dad" })).status, 401);
     assert.equal((await send("accept-invitation", { key: first.key }, existingToken)).status, 200);
 
     const otherUid = `other-user-${suffix}`;

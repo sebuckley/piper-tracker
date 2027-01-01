@@ -1,218 +1,387 @@
 import { Link } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 
-export default function Settings() {
-  const user = useAppStore(s => s.user);
-  const adminProfile = useAppStore(s => s.adminProfile);
-  const isSuperAdmin = user && adminProfile?.uid === user.uid && adminProfile.isSuperAdmin;
-  return <SettingsView isSuperAdmin={isSuperAdmin} />;
-}
+/* =========================================================
+   DESIGN
+========================================================= */
 
-export function SettingsView({ isSuperAdmin }) {
+const C = {
+  navy: "#1f2a44",
+  purple: "#b300ff",
+  purpleLight: "#f9efff",
+  purpleBorder: "#ead5f5",
+  white: "#ffffff",
+  border: "#e5e7eb",
+  muted: "#64748b",
+};
+
+/* =========================================================
+   SETTINGS CONFIGURATION
+========================================================= */
+
+const accountSettings = [
+  {
+    title: "Profile",
+    description: "View and manage your personal profile.",
+    icon: "👤",
+    to: "/profile",
+  },
+  {
+    title: "Family Settings",
+    description:
+      "Invite family members and manage Owner, Editor and Viewer permissions.",
+    icon: "👨‍👩‍👧",
+    to: "/settings/family",
+  },
+  {
+    title: "Child Manager",
+    description:
+      "Manage children's profiles, avatars, relationships and sport preferences.",
+    icon: "🧒",
+    to: "/settings/child",
+  },
+  {
+    title: "Device Management",
+    description:
+      "Approve devices and configure Child View access.",
+    icon: "📱",
+    to: "/settings/device",
+  },
+];
+
+const personalisationSettings = [
+  {
+    title: "Behaviour Settings",
+    description:
+      "Create quick-pick templates for behaviour, good habits and everyday actions.",
+    icon: "⭐",
+    to: "/settings/behaviour",
+  },
+  {
+    title: "Achievement Settings",
+    description:
+      "Manage templates for milestones, certificates, awards and accomplishments.",
+    icon: "🏆",
+    to: "/settings/achievements",
+  },
+  {
+    title: "Rewards Settings",
+    description:
+      "Customise rewards, star values and redemption options.",
+    icon: "🎁",
+    to: "/settings/rewards",
+  },
+];
+
+const moneySettings = [
+  {
+    title: "Bank Accounts",
+    description:
+      "Manage savings and current accounts, currencies and account details.",
+    icon: "💷",
+    to: "/settings/bank",
+  },
+];
+
+/* =========================================================
+   SETTINGS CARD
+========================================================= */
+
+function SettingsCard({ title, description, icon, to }) {
   return (
-    <div className="container" style={{ maxWidth: "1200px" }}>
-
-      {/* ⭐ Breadcrumb */}
-      <div className="mb-3" style={{ fontSize: "18px", fontWeight: 600, textAlign: "left" }}>
-        <span style={{ color: "#1f2a44" }}>Settings</span>
+    <Link
+      to={to}
+      className="settings-nav-card"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 15,
+        width: "100%",
+        height: "100%",
+        padding: 18,
+        background: C.white,
+        border: `1px solid ${C.border}`,
+        borderRadius: 16,
+        textDecoration: "none",
+        transition:
+          "border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease",
+      }}
+    >
+      {/* ICON */}
+      <div
+        aria-hidden="true"
+        style={{
+          width: 50,
+          height: 50,
+          minWidth: 50,
+          borderRadius: 14,
+          background: C.purpleLight,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontSize: 25,
+        }}
+      >
+        {icon}
       </div>
 
-      {/* ⭐ Page Title */}
+      {/* CONTENT */}
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          textAlign: "left",
+        }}
+      >
+        <div
+          style={{
+            color: C.navy,
+            fontWeight: 700,
+            fontSize: 16,
+            marginBottom: 4,
+          }}
+        >
+          {title}
+        </div>
+
+        <p
+          className="mb-0"
+          style={{
+            color: C.muted,
+            fontSize: 13,
+            lineHeight: 1.55,
+          }}
+        >
+          {description}
+        </p>
+      </div>
+
+      {/* ARROW */}
+      <span
+        aria-hidden="true"
+        style={{
+          color: C.purple,
+          fontSize: 22,
+          fontWeight: 600,
+          flexShrink: 0,
+        }}
+      >
+        ›
+      </span>
+    </Link>
+  );
+}
+
+/* =========================================================
+   SETTINGS SECTION
+========================================================= */
+
+function SettingsSection({
+  title,
+  description,
+  items,
+}) {
+  if (!items?.length) return null;
+
+  return (
+    <section className="mb-4">
+      <div className="mb-3">
+        <h3
+          className="h4 mb-1"
+          style={{
+            color: C.navy,
+            fontWeight: 600,
+            textAlign: "left",
+          }}
+        >
+          {title}
+        </h3>
+
+        {description && (
+          <p
+            className="small mb-0"
+            style={{ color: C.muted }}
+          >
+            {description}
+          </p>
+        )}
+      </div>
+
+      <div className="row g-3">
+        {items.map((item) => (
+          <div
+            key={item.to}
+            className="col-12 col-md-6"
+          >
+            <SettingsCard {...item} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* =========================================================
+   MAIN SETTINGS PAGE
+========================================================= */
+
+export default function Settings() {
+  const user = useAppStore((s) => s.user);
+  const adminProfile = useAppStore(
+    (s) => s.adminProfile
+  );
+
+  const isSuperAdmin = Boolean(
+    user &&
+      adminProfile?.uid === user.uid &&
+      adminProfile.isSuperAdmin
+  );
+
+  return (
+    <SettingsView isSuperAdmin={isSuperAdmin} />
+  );
+}
+
+/* =========================================================
+   SETTINGS VIEW
+========================================================= */
+
+export function SettingsView({ isSuperAdmin }) {
+  const administrationSettings = [];
+
+  if (isSuperAdmin) {
+    administrationSettings.push({
+      title: "Tester Invitations",
+      description:
+        "Generate private, single-use invitation keys for testers.",
+      icon: "✉️",
+      to: "/settings/tester-invitations",
+    });
+  }
+
+  if (import.meta.env.DEV) {
+    administrationSettings.push({
+      title: "Admin",
+      description:
+        "Access development and application administration tools.",
+      icon: "⚙️",
+      to: "/settings/admin",
+    });
+  }
+
+  return (
+    <div
+      className="container py-4"
+      style={{
+        maxWidth: 1200,
+        color: C.navy,
+      }}
+    >
+      {/* HOVER AND KEYBOARD STYLES */}
+      <style>
+        {`
+          .settings-nav-card:hover {
+            border-color: ${C.purple} !important;
+            box-shadow: 0 4px 14px rgba(31, 42, 68, 0.06);
+            transform: translateY(-2px);
+          }
+
+          .settings-nav-card:focus-visible {
+            outline: 3px solid ${C.purple};
+            outline-offset: 3px;
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            .settings-nav-card {
+              transition: none !important;
+            }
+
+            .settings-nav-card:hover {
+              transform: none;
+            }
+          }
+        `}
+      </style>
+
+      {/* BREADCRUMB */}
+      <div
+        className="mb-3"
+        style={{
+          fontSize: 18,
+          fontWeight: 600,
+          textAlign: "left",
+        }}
+      >
+        <span style={{ color: C.navy }}>
+          Settings
+        </span>
+      </div>
+
+      {/* PAGE TITLE */}
       <h2
         className="h3 mt-3 mb-4 text-center"
         style={{
-          color: "#b300ff",
+          color: C.purple,
           fontWeight: 700,
-          letterSpacing: "0.5px"
+          letterSpacing: "0.5px",
         }}
       >
         Settings
       </h2>
 
-      {/* ⭐ Section Header */}
-      <h3
-        className="h4 mb-3"
-        style={{ color: "#1f2a44", fontWeight: 600, textAlign: "left" }}
-      >
-        Choose a Settings Area
-      </h3>
+      {/* INTRODUCTION */}
+      <div className="mb-4">
+        <h3
+          className="h4 mb-2"
+          style={{
+            color: C.navy,
+            fontWeight: 600,
+          }}
+        >
+          Manage Your Settings
+        </h3>
 
-      {/* ⭐ Settings Navigation Card */}
-      <div
-        style={{
-          background: "white",
-          border: "1px solid #e6e6e6",
-          borderRadius: "16px",
-          padding: "20px",
-          textAlign: "left"
-        }}
-      >
-        <div className="d-flex flex-column gap-4">
-
-          {/* Behaviour */}
-          <div>
-            <Link
-              to="/settings/behaviour"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Behaviour Settings
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Configure behaviour categories, positive actions, negative actions,
-              and how behaviour is tracked for your child.
-            </p>
-          </div>
-
-          {/* Achievements */}
-          <div>
-            <Link
-              to="/settings/achievements"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Achievement Settings
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Manage achievement categories, milestones, and custom achievement
-              types for sports, school, and routines.
-            </p>
-          </div>
-
-          {/* Rewards */}
-          <div>
-            <Link
-              to="/settings/rewards"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Rewards Settings
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Create and customise rewards, star values, and how rewards are
-              unlocked or redeemed.
-            </p>
-          </div>
-
-          {/* Device Management */}
-          <div>
-            <Link
-              to="/settings/device"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Device Management
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Approve or remove devices, manage device permissions, and set
-              child‑safe access levels per device.
-            </p>
-          </div>
-
-          {/* Family Settings */}
-          <div>
-            <Link
-              to="/settings/family"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Family Settings
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Invite family members, assign roles (Owner, Editor, Viewer), and
-              manage who can access your child’s progress.
-            </p>
-          </div>
-
-          {/* Child Manager */}
-          <div>
-            <Link
-              to="/settings/child"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Child Manager
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Add or edit children, update their profile, set relationships,
-              manage avatars, and configure sport preferences.
-            </p>
-          </div>
-
-          {/* ⭐ Bank Accounts */}
-          <div>
-            <Link
-              to="/settings/bank"
-              style={{
-                color: "#b300ff",
-                fontWeight: 600,
-                textDecoration: "none",
-                fontSize: "18px"
-              }}
-            >
-              Bank Accounts
-            </Link>
-            <p className="text-muted mt-1 mb-0">
-              Create and manage bank accounts, set account names, currencies,
-              and account types (saving or current).
-            </p>
-          </div>
-
-          {isSuperAdmin && (
-            <div>
-              <Link to="/settings/tester-invitations" style={{ color: "#b300ff", fontWeight: 600, fontSize: "18px" }}>
-                Tester invitations
-              </Link>
-              <p className="text-muted mt-1 mb-0">Generate a private, single-use invitation key.</p>
-            </div>
-          )}
-
-          {/* Developer Settings */}
-          {import.meta.env.DEV && (
-            <div>
-              <Link
-                to="/settings/admin"
-                style={{
-                  color: "#b300ff",
-                  fontWeight: 600,
-                  textDecoration: "none",
-                  fontSize: "18px"
-                }}
-              >
-                Admin
-              </Link>
-              <p className="text-muted mt-1 mb-0">
-                Administration of the application.
-              </p>
-            </div>
-          )}
-
-        </div>
+        <p
+          className="mb-0"
+          style={{
+            color: C.muted,
+            lineHeight: 1.6,
+          }}
+        >
+          Personalise Piper Tracker, manage your
+          family and configure how the app works.
+        </p>
       </div>
+
+      {/* ACCOUNT & FAMILY */}
+      <SettingsSection
+        title="👨‍👩‍👧 Account & Family"
+        description="Manage profiles, family access and connected devices."
+        items={accountSettings}
+      />
+
+      {/* PERSONALISATION */}
+      <SettingsSection
+        title="✨ Personalisation"
+        description="Configure behaviour, achievements and rewards."
+        items={personalisationSettings}
+      />
+
+      {/* MONEY */}
+      <SettingsSection
+        title="💷 Money & Accounts"
+        description="Manage children's accounts and money settings."
+        items={moneySettings}
+      />
+
+      {/* ADMINISTRATION */}
+      {administrationSettings.length > 0 && (
+        <SettingsSection
+          title="⚙️ Administration"
+          description="Manage testing and development settings."
+          items={administrationSettings}
+        />
+      )}
     </div>
   );
 }

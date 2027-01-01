@@ -169,6 +169,17 @@ export default function ChildEventCard({
             }
           />
         </div>
+
+        <div className="col-12">
+          <label htmlFor={`child-countdown-${child.id}`} className="form-label">Countdown visibility</label>
+          <select id={`child-countdown-${child.id}`} className="form-select"
+            value={child.countdownVisibility || "automatic"}
+            onChange={(e) => update("countdownVisibility", e.target.value)}>
+            <option value="automatic">Automatic (use the parent countdown)</option>
+            <option value="show">Show in countdown</option>
+            <option value="hide">Hide from countdown</option>
+          </select>
+        </div>
       </div>
     </div>
   );

@@ -20,7 +20,20 @@ jobs:
           node-version: 24
 
       - run: npm ci
-      - run: node --test --test-concurrency=1 tests/calendarEvents.test.mjs tests/workerFetch.test.mjs
+      - name: Test release-critical behavior
+        shell: pwsh
+        run: |
+          $files = @(
+            'workerAccessPolicy.test.mjs',
+            'workerFirebaseIdentity.test.mjs',
+            'trackerD1Import.test.mjs',
+            'trackerRollback.test.mjs',
+            'publicPages.test.mjs',
+            'registration.test.mjs'
+          )
+          $paths = $files | ForEach-Object { Join-Path 'tests' $_ }
+          node --test --test-concurrency=1 $paths
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: npm run build
         env:
           VITE_INVITED_REGISTRATION_ENABLED: ${{ vars.VITE_INVITED_REGISTRATION_ENABLED }}

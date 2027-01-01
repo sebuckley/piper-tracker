@@ -8,6 +8,8 @@ test("admin environment selection and request failures", async () => {
   try {
     const { getAdminEnvironment, adminRequest, getAdminList } =
       await server.ssrLoadModule("/src/components/settings/adminApi.js");
+    const { auth } = await server.ssrLoadModule("/src/hooks/firebaseConfig.js");
+    auth.currentUser = { uid: "user", getIdToken: async () => "test-token" };
     const development = getAdminEnvironment("");
     const production = getAdminEnvironment("?environment=production");
     assert.equal(development.apiBase, "http://127.0.0.1:8787");
@@ -23,6 +25,7 @@ test("admin environment selection and request failures", async () => {
     assert.deepEqual(await getAdminList(production.apiBase, "/api/pending/skills"), [{ id: "one" }]);
     await adminRequest(development.apiBase, "/api/approve/skill", { method: "POST" });
     assert.equal(calls[0].url, `${production.apiBase}/api/pending/skills`);
+    assert.equal(calls[0].options.headers.get("Authorization"), "Bearer test-token");
     assert.equal(calls[1].url, `${development.apiBase}/api/approve/skill`);
 
     globalThis.fetch = async () => new Response("error", { status: 500 });

@@ -10,7 +10,16 @@
     "preview": "vite preview",
     "build:css": "tailwindcss.exe -i ./src/index.css -o ./src/output.css --watch",
     "worker:dev": "wrangler dev",
-    "worker:deploy": "wrangler deploy"
+    "worker:dev:emulators": "wrangler dev --local --var FIREBASE_EMULATOR_MODE:true --var FIREBASE_PROJECT_ID:demo-piper-tracker",
+    "worker:deploy": "wrangler deploy",
+    "provision:family": "node scripts/provisionFamily.mjs",
+    "invite:create": "node scripts/createInvitation.mjs",
+    "tracker:map-ownership": "node scripts/migrateTrackerOwnership.mjs",
+    "tracker:import-d1": "node scripts/importTrackerD1.mjs",
+    "tracker:recover": "node scripts/trackerRecovery.mjs",
+    "tracker:recover-d1": "node scripts/trackerRecoveryRemote.mjs",
+    "tracker:rollback": "node scripts/trackerRollback.mjs",
+    "tracker:test-d1-remote": "node scripts/testTrackerD1Remote.mjs"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",
@@ -18,6 +27,7 @@
     "bootstrap-icons": "^1.13.1",
     "emoji-picker-react": "^5.1.4",
     "firebase": "^12.19.0",
+    "lucide-react": "^1.91.0",
     "nanoid": "^6.0.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

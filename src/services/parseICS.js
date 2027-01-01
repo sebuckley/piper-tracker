@@ -53,7 +53,7 @@ function parseICSDate(value, hasTimeZone = false) {
 
 function getField(block, field) {
   const regex = new RegExp(
-    `${field}(?:;[^:]*)?:(.+)`,
+    `(?:^|\\r?\\n)${field}(?:;[^:]*)?:(.+)`,
     "i"
   );
 
@@ -103,6 +103,7 @@ export function parseICS(
         crypto.randomUUID(),
 
       externalId: uid,
+      recurrenceId: getField(block, "RECURRENCE-ID"),
 
       sourceId: source.id,
 

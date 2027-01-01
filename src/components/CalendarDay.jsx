@@ -40,7 +40,7 @@ export default function CalendarDay({
           <CalendarDayActions date={day.date} onAdd={onAdd} />
         </div>
         <div className="calendar-week-icon-area">
-          {summaryEvent && <div className="calendar-week-icon"><CalendarEventIcon event={summaryEvent} fallback={summaryIcon} /></div>}
+          {summaryEvent && <div className="calendar-week-icon"><CalendarEventIcon event={summaryEvent} fallback={summaryIcon} size="60px" /></div>}
         </div>
         <div className="calendar-week-title-area" style={{ color: theme.text }}>
           {summaryEvent && <span className="calendar-week-title" title={summaryName}>{summaryName}</span>}
@@ -73,7 +73,7 @@ export default function CalendarDay({
     gap: "2px",
   }}
 >
-  <CalendarEventIcon event={item} fallback={icon} />
+  <CalendarEventIcon event={item} fallback={icon} size="30px" />
 
   <div
     title={item.sportName || item.name}
@@ -105,6 +105,11 @@ export default function CalendarDay({
   />
 </div>
               {time && <div className="calendar-week-activity-time" style={{ color: item.colour || "#b300ff" }}>{time}</div>}
+              {item.estimated && <small>Estimated past session</small>}
+              {item.attendance && <div>
+                {item.attendance.status === "attended" ? "Attended" : "Unable to attend"}
+                {item.attendance.reason && <div>Reason: {item.attendance.reason}</div>}
+              </div>}
             </div>
           );
         })}

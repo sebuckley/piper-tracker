@@ -18,6 +18,7 @@ const CountdownCard = ({ date, holidays = [], onAddHoliday }) => {
   const isViewer = useAppStore((state) => state.isViewer());
   const holiday = holidays.find((item) => item.source === date.source &&
     item.id === (date.originalEventId || date.id) && item.sourceId === (date.sourceId || ""));
+  const isEditable = date.sourceType === "custom" || date.source === "timeline";
 
   return (
 
@@ -47,18 +48,18 @@ const CountdownCard = ({ date, holidays = [], onAddHoliday }) => {
       : date.name}
   </div>
 
-  {!isViewer && (holiday || date.sourceType === "custom") && (
+  {!isViewer && (holiday || isEditable) && (
     <div className="countdown-actions">
       {holiday && onAddHoliday && <button type="button" className="card-action" aria-label="Add event to holiday" title="Add event to holiday" onClick={() => onAddHoliday(holiday)}>+</button>}
-      {date.sourceType === "custom" && (
+      {isEditable && (
       <button
         className="card-action"
         onClick={() => {
           const original = customEvents.find(
-            (event) => event.id === (date.originalEventId || date.id)
+            (event) => event.id === (date.parentEventId || date.originalEventId || date.id)
           );
           if (!original) {
-            console.error("Could not find the original custom event", date.originalEventId || date.id);
+            console.error("Could not find the original custom event", date.parentEventId || date.originalEventId || date.id);
             setEditError("Could not find this event to edit. Please reload and try again.");
             return;
           }
@@ -109,6 +110,7 @@ const CountdownCard = ({ date, holidays = [], onAddHoliday }) => {
     <EventForm
       mode="edit"
       event={editingDate}
+      selectedChildId={date.childEventId}
       holiday={holidays.find((holiday) => holiday.key === editingDate.holidayLink?.key) || null}
       holidayMissing={!!editingDate.holidayLink?.key && !holidays.some((holiday) => holiday.key === editingDate.holidayLink.key)}
       onClose={() => setEditingDate(null)}

@@ -8,6 +8,8 @@ import {
   getThemeType,
   getObservedHolidayName,
   normaliseDate,
+  shouldDisplay,
+  VISIBILITY,
 } from "./dates";
 
 export function getEventCountdownDays(event, today = new Date()) {
@@ -15,6 +17,25 @@ export function getEventCountdownDays(event, today = new Date()) {
   if (daysUntil == null || daysUntil >= 0) return daysUntil;
   const daysUntilEnd = getNumberOfDaysUntilDate(event.lastEventDate, today);
   return daysUntilEnd != null && daysUntilEnd >= 0 ? 0 : daysUntil;
+}
+
+export function showsCountdown(event, today = new Date(), allowLegacyLabel = false) {
+  if (event.countdownVisibility === "show") return true;
+  if (event.countdownVisibility === "hide") return false;
+  if (event.parentEventId || event.holidayLink?.key) return false;
+
+  const enabled = event.visibility?.countdowns === true ||
+    (allowLegacyLabel && event.visibility?.countdowns == null && event.numberOfDaysUntil != null);
+  if (!enabled) return false;
+
+  const legacyWindows = {
+    withinOneMonth: VISIBILITY.ONE_MONTH,
+    withinThreeMonths: VISIBILITY.THREE_MONTHS,
+    withinSixMonths: VISIBILITY.SIX_MONTHS,
+    withinTwelveMonths: VISIBILITY.TWELVE_MONTHS,
+  };
+  const window = legacyWindows[event.visibilityWhen] || event.visibilityWhen;
+  return shouldDisplay(getEventCountdownDays(event, today), window);
 }
 
 const SYSTEM_CLOSURES = [
@@ -49,8 +70,8 @@ function getDayMonth(date) {
   ).padStart(2, "0")}`;
 }
 
-function getNextOccurrence(dayName) {
-  const today = new Date();
+function getNextOccurrence(dayName, referenceDate = new Date()) {
+  const today = new Date(referenceDate);
 
   today.setHours(0, 0, 0, 0);
 
@@ -93,60 +114,52 @@ function getNextOccurrence(dayName) {
 
 function generateSportDates(
   sportEvent,
-  weeks = 52
+  weeks = 52,
+  today = new Date()
 ) {
-  const firstDate =
-    getNextOccurrence(
-      sportEvent.day
-    );
+  const firstDate = getNextOccurrence(sportEvent.day, today);
 
   if (!firstDate) {
     return [];
   }
 
-  return Array.from(
-    { length: weeks },
-    (_, index) => {
-      const date =
-        new Date(firstDate);
-
-      date.setDate(
-        date.getDate() +
-          index * 7
-      );
-
-      return {
+  const start = new Date(today);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 90);
+  while (firstDate > start) firstDate.setDate(firstDate.getDate() - 7);
+  if (firstDate < start) firstDate.setDate(firstDate.getDate() + 7);
+  const end = new Date(today);
+  end.setHours(0, 0, 0, 0);
+  end.setDate(end.getDate() + weeks * 7);
+  const results = [];
+  for (let date = new Date(firstDate); date < end; date.setDate(date.getDate() + 7)) {
+      const occurrenceDate = new Date(date);
+      const sessionDate = getDateKey(occurrenceDate);
+      const past = sessionDate < getDateKey(today);
+      results.push({
         ...sportEvent,
-
-        id:
-          `${sportEvent.id}-${index}`,
-
-        date,
-
+        id: JSON.stringify(["sport", sportEvent.id, sessionDate]),
+        sessionId: sportEvent.id,
+        sessionDate,
+        estimated: past,
+        date: occurrenceDate,
         source: "sport",
-
         generated: true,
-
         recurring: true,
-
-        recurrenceType:
-          "weekly",
-
+        recurrenceType: "weekly",
         eventType: "sport",
-
-        name:
-          sportEvent.sportName,
-
+        name: sportEvent.sportName,
         isAllDay: false,
-      };
-    }
-  );
+      });
+  }
+  return results;
 }
 
 function shouldSkipDate(
   date,
   bankHolidayKeys,
-  clubClosureKeys
+  clubClosures,
+  session
 ) {
   const dateKey =
     getDateKey(date);
@@ -164,9 +177,11 @@ function shouldSkipDate(
   }
 
   if (
-    clubClosureKeys.has(
-      dateKey
-    )
+    clubClosures.some((closure) =>
+      closure.clubId === session.clubId &&
+      closure.sportId === session.sportId &&
+      closure.childId === session.childId &&
+      closure.startDate <= dateKey && closure.endDate >= dateKey)
   ) {
     return {
       skip: true,
@@ -394,6 +409,7 @@ function generateTimelineEvents(event) {
       name: item.name?.trim() || item.label || "Activity",
       description: item.description || "",
       time: item.time || null,
+      countdownVisibility: item.countdownVisibility,
       source: "timeline",
       eventType: "timed",
       isAllDay: false,
@@ -493,6 +509,8 @@ export function buildCalendarEvents({
   customEvents = [],
   keyEvents = [],
   clubClosedDates = [],
+  attendanceOverrides = [],
+  today = new Date(),
 }) {
   const events = [];
   const warnings = [];
@@ -609,22 +627,16 @@ customEvents.forEach(
       )
     );
 
-  const clubClosureKeys =
-    new Set(
-      clubClosedDates.map(
-        (event) =>
-          getDateKey(
-            event.date
-          )
-      )
-    );
+  const attendanceByOccurrence = new Map(attendanceOverrides.map((record) =>
+    [JSON.stringify([record.childId, record.sessionId, record.sessionDate]), record]));
 
   sportEvents.forEach(
     (sportEvent) => {
       const sessions =
         generateSportDates(
           sportEvent,
-          52
+          52,
+          today
         );
 
       sessions.forEach(
@@ -633,7 +645,8 @@ customEvents.forEach(
             shouldSkipDate(
               session.date,
               bankHolidayKeys,
-              clubClosureKeys
+              clubClosedDates,
+              session
             );
 
           if (
@@ -700,7 +713,10 @@ customEvents.forEach(
             }
           );
 
-          events.push(session);
+          const attendance = attendanceByOccurrence.get(
+            JSON.stringify([session.childId, session.sessionId, session.sessionDate])
+          );
+          events.push({ ...session, attendance: attendance || null });
         }
       );
     }

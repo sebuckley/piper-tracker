@@ -25,6 +25,8 @@ let Dashboard;
 let CalendarPage;
 let CalendarSourcesPage;
 let ChildEventBuilder;
+let ChildEventCard;
+let ChildEventCardStateTest;
 let getAllKeyDates;
 let holidayRanges;
 let holidaysForDate;
@@ -34,6 +36,12 @@ function findSaveButton(node) {
   if (!node || typeof node !== "object") return null;
   if (node.type === "button" && node.props.children === "Save Changes") return node;
   return [node.props?.children].flat(Infinity).map(findSaveButton).find(Boolean) || null;
+}
+
+function findElementById(node, id) {
+  if (!node || typeof node !== "object") return null;
+  if (node.props?.id === id) return node;
+  return [node.props?.children].flat(Infinity).map((child) => findElementById(child, id)).find(Boolean) || null;
 }
 
 before(async () => {
@@ -46,7 +54,8 @@ before(async () => {
       name: "mock-calendar-firestore",
       enforce: "pre",
       transform(code, id) {
-        if (id.replaceAll("\\", "/").endsWith("/src/components/events/EventForm.jsx?state-test")) {
+        if (id.replaceAll("\\", "/").endsWith("/src/components/events/EventForm.jsx?state-test") ||
+            id.replaceAll("\\", "/").endsWith("/src/components/events/ChildEventCard.jsx?state-test")) {
           return code.replace('from "react"', 'from "virtual:calendar-test-hooks"');
         }
         if (id.replaceAll("\\", "/").endsWith("/src/components/events/EventForm.jsx")) {
@@ -73,7 +82,19 @@ before(async () => {
       load(id) {
         if (id === "\0calendar-firebase-config") return "export const db = {};";
         if (id === "\0calendar-store") return "export const useAppStore = (selector) => selector({ isViewer: () => false, addEvent: async () => {}, ...globalThis.__calendarTestState });";
-        if (id === "\0calendar-test-hooks") return "export const useState = (initial) => [typeof initial === 'function' ? initial() : initial, () => {}];";
+        if (id === "\0calendar-test-hooks") return `
+          export const useEffect = () => {};
+          export const useRef = (value) => ({ current: value });
+          export const useState = (initial) => {
+            const hooks = globalThis.__calendarTestHooks;
+            if (!hooks) return [typeof initial === "function" ? initial() : initial, () => {}];
+            const index = hooks.index++;
+            if (!(index in hooks.values)) hooks.values[index] = typeof initial === "function" ? initial() : initial;
+            return [hooks.values[index], (value) => {
+              hooks.values[index] = typeof value === "function" ? value(hooks.values[index]) : value;
+            }];
+          };
+        `;
         if (id === "\0calendar-firestore") {
           return `
             globalThis.__calendarTestMockLoaded = true;
@@ -81,9 +102,36 @@ before(async () => {
             export const doc = (...args) => args;
             export const getDocs = async (...args) => globalThis.__calendarTestGetDocs
               ? globalThis.__calendarTestGetDocs(...args) : { docs: [] };
+            export const getDoc = async (ref) => {
+              const record = (globalThis.__calendarTestRecords || []).find((item) => item.id === ref.at(-1));
+              return { exists: () => Boolean(record), data: () => record };
+            };
             export const setDoc = async (_ref, value) => { globalThis.__calendarTestSaved = value; };
             export const updateDoc = async (_ref, value) => { globalThis.__calendarTestUpdated = value; };
             export const deleteDoc = async () => {};
+            export const writeBatch = () => {
+              const operations = [];
+              return {
+                set: (ref, value) => operations.push({ type: "set", ref, value }),
+                update: (ref, value) => operations.push({ type: "update", ref, value }),
+                delete: (ref) => operations.push({ type: "delete", ref }),
+                commit: async () => { globalThis.__calendarTestBatch = operations; }
+              };
+            };
+              export const runTransaction = async (_db, callback) => {
+                const operations = [];
+                const result = await callback({
+                  get: async (ref) => {
+                    const record = (globalThis.__calendarTestRecords || []).find((item) => item.id === ref.at(-1));
+                    return { exists: () => Boolean(record), data: () => record };
+                  },
+                  set: (ref, value) => operations.push({ type: "set", ref, value }),
+                  update: (ref, value) => operations.push({ type: "update", ref, value }),
+                  delete: (ref) => operations.push({ type: "delete", ref }),
+                });
+                globalThis.__calendarTestBatch = operations;
+                return result;
+              };
           `;
         }
       },
@@ -101,6 +149,8 @@ before(async () => {
   ({ default: CalendarPage } = await server.ssrLoadModule("/src/components/Calender.jsx"));
   ({ default: CalendarSourcesPage } = await server.ssrLoadModule("/src/components/CalendarSources.jsx"));
   ({ default: ChildEventBuilder } = await server.ssrLoadModule("/src/components/events/ChildEventBuilder.jsx"));
+  ({ default: ChildEventCard } = await server.ssrLoadModule("/src/components/events/ChildEventCard.jsx"));
+  ({ default: ChildEventCardStateTest } = await server.ssrLoadModule("/src/components/events/ChildEventCard.jsx?state-test"));
   ({ getAllKeyDates } = await server.ssrLoadModule("/src/data/dates.js"));
   ({ holidayRanges, holidaysForDate, clampCalendarDate } = await server.ssrLoadModule("/src/utils/calendarDetails.js"));
   assert.equal(globalThis.__calendarTestMockLoaded, true, "Firestore mock must be loaded");
@@ -535,6 +585,37 @@ test("custom calendar persistence retains holiday links, cruise days and complet
   delete globalThis.__calendarTestUpdated;
 });
 
+test("custom event creation and editing preserve countdown settings", async () => {
+  let state = { familyGroupId: "family", user: { uid: "user" }, customEvents: [] };
+  const set = (update) => { state = { ...state, ...(typeof update === "function" ? update(state) : update) }; };
+  const slice = createCalendarSyncSlice(set, () => ({ ...state, ...slice }));
+  try {
+    await slice.addEvent({
+      name: "Event", date: "2027-07-21T00:00:00.000Z",
+      visibility: { calendar: true, countdowns: false },
+      visibilityWhen: "withinOneMonth",
+      countdownVisibility: "hide",
+    });
+    const saved = globalThis.__calendarTestSaved;
+    assert.equal(saved.visibility.countdowns, false);
+    assert.equal(saved.visibility.calendar, true);
+    assert.equal(saved.visibilityWhen, "withinOneMonth");
+    assert.equal(saved.countdownVisibility, "hide");
+    await slice.updateCustomEvent(saved.id, { countdownVisibility: "show" });
+    assert.equal(state.customEvents[0].countdownVisibility, "show");
+    assert.equal(state.customEvents[0].visibility.countdowns, false);
+    const stored = { ...saved, ...globalThis.__calendarTestUpdated };
+    globalThis.__calendarTestGetDocs = async () => ({ docs: [{ id: saved.id, data: () => stored }] });
+    await slice.loadCustomEvents();
+    assert.equal(state.customEvents[0].countdownVisibility, "show");
+    assert.equal(state.customEvents[0].visibility.countdowns, false);
+  } finally {
+    delete globalThis.__calendarTestSaved;
+    delete globalThis.__calendarTestUpdated;
+    delete globalThis.__calendarTestGetDocs;
+  }
+});
+
 test("saving a trip allows partially completed flights but still requires their dates", async () => {
   const trip = {
     id: "trip", name: "Cruise", eventType: "holiday", startDate: "2027-07-21", endDate: "2027-07-30",
@@ -609,6 +690,141 @@ test("viewers can see calendar events and countdowns without add or edit control
   }
 });
 
+test("countdowns respect holiday relationships and explicit child overrides", () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const date = getDateKey(today);
+  const holidayKey = JSON.stringify(["custom", "owner", "holiday"]);
+  const linked = (id, name, extra = {}) => ({
+    id, name, date, eventType: "other", sourceType: "custom",
+    holidayLink: { key: holidayKey, name: "Florida Holiday" },
+    visibility: { countdowns: true }, ...extra,
+  });
+  const noop = async () => {};
+  globalThis.__calendarTestState = {
+    children: [], sportsClasses: [], bankHolidays: [], importedEvents: [],
+    customEvents: [{
+      id: "holiday", sourceId: "owner", sourceType: "custom", name: "Florida Holiday",
+      eventType: "holiday", startDate: date, endDate: date, date,
+      visibility: { countdowns: true },
+      childEvents: [
+        { id: "embedded-flight", type: "flight", name: "Embedded Flight", date },
+        { id: "dolphins", type: "activity", name: "Swimming With Dolphins", date, countdownVisibility: "show" },
+      ],
+    },
+    linked("outbound", "Flight Out"),
+    linked("cruise", "Cruise"),
+    linked("home", "Flight Home"),
+    linked("dining", "Character Dining", { countdownVisibility: "show" }),
+    { id: "birthday", name: "Standalone Birthday", date, visibility: { countdowns: true } },
+    { id: "competition", name: "Standalone Competition", date, visibility: { countdowns: true } },
+    { id: "legacy", name: "Legacy Event", date, visibility: { countdowns: true } },
+    { id: "hidden", name: "Hidden Event", date, visibility: { countdowns: false } }],
+    userProfile: { selectedDateCategories: [] },
+    loadImportedEvents: noop, loadCustomEvents: noop, loadBankHolidays: noop,
+    isViewer: () => false,
+  };
+  try {
+    const render = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CalendarPage)));
+    const html = render();
+    const countdowns = html.split('class="countDownSection"')[1];
+    assert.match(countdowns, /Florida Holiday/);
+    assert.doesNotMatch(countdowns, /Flight Out|Cruise|Flight Home|Embedded Flight|Hidden Event/);
+    assert.match(countdowns, /Swimming With Dolphins/);
+    assert.match(countdowns, /Character Dining/);
+    assert.match(countdowns, /Standalone Birthday/);
+    assert.match(countdowns, /Standalone Competition/);
+    assert.match(countdowns, /Legacy Event/);
+    assert.match(countdowns, /Swimming With Dolphins[\s\S]*?aria-label="Edit event"/);
+
+    const events = buildCalendarEvents({ customEvents: globalThis.__calendarTestState.customEvents }).events;
+    assert.ok(events.some((event) => event.name === "Embedded Flight" && event.source === "timeline"));
+    assert.ok(events.some((event) => event.name === "Flight Out" && event.source === "custom"));
+
+    globalThis.__calendarTestState.customEvents[0].countdownVisibility = "hide";
+    globalThis.__calendarTestState.customEvents[0].childEvents[1].countdownVisibility = "automatic";
+    const updated = render().split('class="countDownSection"')[1];
+    assert.doesNotMatch(updated, /Florida Holiday|Swimming With Dolphins/);
+    assert.match(updated, /Character Dining/);
+  } finally {
+    delete globalThis.__calendarTestState;
+  }
+});
+
+test("countdown controls preserve explicit settings when editing events and timeline items", async () => {
+  const event = {
+    id: "trip", name: "Holiday", eventType: "holiday", startDate: "2027-07-21", endDate: "2027-07-30",
+    visibility: { countdowns: false }, countdownVisibility: "show",
+    childEvents: [{ id: "visit", type: "activity", name: "Excursion", date: "2027-07-22", countdownVisibility: "show" }],
+  };
+  const html = renderToStaticMarkup(createElement(EventForm, { mode: "edit", event }));
+  assert.match(html, /Countdown visibility/);
+  assert.match(html, /value="show" selected=""/);
+  assert.match(html, /child-countdown-visit/);
+  const childHtml = renderToStaticMarkup(createElement(ChildEventCard, { child: event.childEvents[0], onUpdate() {}, onRemove() {} }));
+  assert.match(childHtml, /value="show" selected=""/);
+
+  let saved;
+  const form = EventFormStateTest({ mode: "edit", formType: "inline", event, onSave: async (value) => { saved = value; } });
+  await findSaveButton(form).props.onClick();
+  assert.equal(saved.countdownVisibility, "show");
+  assert.equal(saved.visibility.countdowns, false);
+  assert.equal(saved.childEvents[0].countdownVisibility, "show");
+});
+
+test("choosing a linked event override updates the saved event", async () => {
+  const event = {
+    id: "visit", name: "Excursion", eventType: "other", date: "2027-07-22",
+    holidayLink: { key: "holiday", name: "Holiday" }, visibility: { countdowns: true },
+  };
+  let saved;
+  const props = { mode: "edit", formType: "inline", event, onSave: async (value) => { saved = value; } };
+  globalThis.__calendarTestHooks = { values: [], index: 0 };
+  try {
+    let form = EventFormStateTest(props);
+    const select = findElementById(form, "event-countdown-visibility");
+    assert.equal(select.props.value, "automatic");
+    select.props.onChange({ target: { value: "show" } });
+    globalThis.__calendarTestHooks.index = 0;
+    form = EventFormStateTest(props);
+    await findSaveButton(form).props.onClick();
+    assert.equal(saved.countdownVisibility, "show");
+    assert.deepEqual(saved.holidayLink, event.holidayLink);
+    assert.equal(saved.visibility.countdowns, true);
+  } finally {
+    delete globalThis.__calendarTestHooks;
+  }
+});
+
+test("countdowns honour existing visibility windows without hiding calendar events", () => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const date = new Date(today);
+  date.setDate(date.getDate() + 31);
+  const noop = async () => {};
+  const customEvent = {
+    id: "window", name: "Upcoming Event", date: getDateKey(date),
+    visibility: { countdowns: true }, visibilityWhen: "withinOneMonth",
+  };
+  globalThis.__calendarTestState = {
+    children: [], sportsClasses: [], bankHolidays: [], importedEvents: [], customEvents: [customEvent],
+    userProfile: { selectedDateCategories: [] },
+    loadImportedEvents: noop, loadCustomEvents: noop, loadBankHolidays: noop,
+  };
+  try {
+    const render = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CalendarPage)))
+      .split('class="countDownSection"')[1];
+    assert.doesNotMatch(render(), /Upcoming Event/);
+    customEvent.countdownVisibility = "show";
+    assert.match(render(), /Upcoming Event/);
+    customEvent.countdownVisibility = "hide";
+    assert.doesNotMatch(render(), /Upcoming Event/);
+    assert.ok(buildCalendarEvents({ customEvents: [customEvent] }).events.some((event) => event.name === "Upcoming Event"));
+  } finally {
+    delete globalThis.__calendarTestState;
+  }
+});
+
 test("timeline edits update each requested field without changing other items", () => {
   let childEvents = [
     { id: "flight", name: "", date: "", time: "", description: "" },
@@ -619,6 +835,10 @@ test("timeline edits update each requested field without changing other items", 
     setChildEvents: (update) => { childEvents = update(childEvents); },
   });
   const card = tree.props.children.at(-1)[0];
+  const childCard = ChildEventCardStateTest({
+    child: childEvents[0], onUpdate: card.props.onUpdate, onRemove() {},
+  });
+  findElementById(childCard, "child-countdown-flight").props.onChange({ target: { value: "show" } });
   for (const [field, value] of Object.entries({
     name: "Flight to Paris", date: "2027-03-13", time: "09:30", description: "Terminal 2",
   })) {
@@ -626,6 +846,7 @@ test("timeline edits update each requested field without changing other items", 
   }
   assert.deepEqual(childEvents[0], {
     id: "flight", name: "Flight to Paris", date: "2027-03-13", time: "09:30", description: "Terminal 2",
+    countdownVisibility: "show",
   });
   assert.equal(childEvents[1].name, "Hotel");
   assert.equal(childEvents[1].description, "");
@@ -1287,4 +1508,115 @@ test("day event pagination shows three events in time order", () => {
   assert.match(html, /1–3 of 4/);
   assert.match(html, /aria-label="Previous events" disabled/);
   assert.match(html, /class="calendar-event-grid calendar-timed-grid"/);
+});
+
+test("sports attendance survives rolling generation and closures affect only their club", () => {
+  const sports = [
+    { id: "s1", childId: "child", sportId: "gym", clubId: "a", sportName: "Gym", day: "Tuesday" },
+    { id: "s2", childId: "child", sportId: "gym", clubId: "b", sportName: "Dance", day: "Tuesday" },
+  ];
+  const options = {
+    sportEvents: sports,
+    attendanceOverrides: [{ childId: "child", sessionId: "s1", sessionDate: "2027-02-09", status: "unable_to_attend", reason: "Show" }],
+    clubClosedDates: [{ childId: "child", sportId: "gym", clubId: "a", startDate: "2027-02-16", endDate: "2027-02-23" }],
+  };
+  const first = buildCalendarEvents({ ...options, today: new Date(2027, 1, 2) }).events.filter((event) => event.source === "sport");
+  const next = buildCalendarEvents({ ...options, today: new Date(2027, 1, 3) }).events.filter((event) => event.source === "sport");
+  const occurrence = first.find((event) => event.sessionId === "s1" && event.sessionDate === "2027-02-09");
+  assert.equal(occurrence.attendance.status, "unable_to_attend");
+  assert.equal(occurrence.id, next.find((event) => event.sessionId === "s1" && event.sessionDate === "2027-02-09").id);
+  assert.equal(first.some((event) => event.sessionId === "s1" && event.sessionDate === "2027-02-16"), false);
+  assert.equal(first.some((event) => event.sessionId === "s2" && event.sessionDate === "2027-02-16"), true);
+  assert.equal(first.find((event) => event.sessionId === "s1" && event.sessionDate === "2027-01-26").estimated, true);
+});
+
+test("attendance is child-scoped and future attendance cannot be marked", async () => {
+  const state = { familyGroupId: "family", activeChild: "child", user: { uid: "owner" }, attendanceOverrides: [] };
+  const slice = createCalendarSyncSlice(
+    (update) => Object.assign(state, typeof update === "function" ? update(state) : update),
+    () => ({ ...state, ...slice }),
+  );
+  const session = { childId: "child", sessionId: "session", sessionDate: "2020-02-04",
+    sportId: "sport", clubId: "club", sportName: "Gym", clubName: "Club" };
+  await slice.setAttendanceOverride(session, "unable_to_attend", "Show");
+  assert.equal(state.attendanceOverrides[0].reason, "Show");
+  assert.equal(state.attendanceOverrides[0].id, "session~2020-02-04");
+  await slice.setAttendanceOverride(session, "unmarked");
+  assert.equal(state.attendanceOverrides.length, 0);
+  await assert.rejects(slice.setAttendanceOverride({ ...session, sessionDate: "9999-12-31" }, "attended"), /future/);
+  await assert.rejects(slice.setAttendanceOverride({ ...session, childId: "other" }, "attended"), /Invalid/);
+});
+
+test("holiday-only deletion preserves embedded and linked items; cascade deletes descendants", async () => {
+  const parent = { id: "trip", name: "Holiday", sourceId: "owner",
+    childEvents: [{ id: "flight", type: "flight", name: "Flight", date: "2027-02-02", airline: "Example" }] };
+  const key = JSON.stringify(["custom", "owner", "trip"]);
+  const child = { id: "linked", name: "Cruise", sourceId: "owner", holidayLink: { key } };
+  const grandchild = { id: "nested", name: "Excursion", sourceId: "owner",
+    holidayLink: { key: JSON.stringify(["custom", "owner", "linked"]) } };
+  const records = [parent, child, grandchild];
+  globalThis.__calendarTestRecords = records;
+  globalThis.__calendarTestGetDocs = async () => ({ docs: records.map((item) => ({ id: item.id, data: () => item })) });
+  let state = { familyGroupId: "family", customEvents: records };
+  const slice = createCalendarSyncSlice(
+    (update) => { state = { ...state, ...(typeof update === "function" ? update(state) : update) }; },
+    () => ({ ...state, ...slice }),
+  );
+  try {
+    await slice.deleteEventWithLinks("trip", false);
+    assert.equal(state.customEvents.find((item) => item.id === "linked").holidayLink, null);
+    assert.ok(state.customEvents.find((item) => item.id === "nested").holidayLink);
+    assert.equal(state.customEvents.find((item) => item.name === "Flight").airline, "Example");
+    await slice.deleteEventWithLinks("trip", true);
+    assert.deepEqual(globalThis.__calendarTestBatch.filter((op) => op.type === "delete").map((op) => op.ref.at(-1)),
+      ["trip", "linked", "nested"]);
+  } finally {
+    delete globalThis.__calendarTestGetDocs;
+    delete globalThis.__calendarTestRecords;
+    delete globalThis.__calendarTestBatch;
+  }
+});
+
+test("imported event identity is source-qualified and distinguishes recurrence instances", async () => {
+  const parsed = parseICS("BEGIN:VEVENT\nUID:shared\nRECURRENCE-ID;VALUE=DATE:20270202\nDTSTART;VALUE=DATE:20270202\nEND:VEVENT", { id: "a" })[0];
+  assert.equal(parsed.externalId, "shared");
+  assert.equal(parsed.recurrenceId, "20270202");
+  let state = { familyGroupId: "family", importedEvents: [] };
+  const slice = createCalendarSyncSlice(
+    (update) => { state = { ...state, ...(typeof update === "function" ? update(state) : update) }; },
+    () => ({ ...state, ...slice }),
+  );
+  globalThis.__calendarTestRecords = [{ id: "a" }, { id: "b" }];
+  try {
+    await slice.saveImportedEvents("a", [parsed]);
+    const first = state.importedEvents[0].id;
+    await slice.saveImportedEvents("b", [{ ...parsed, sourceId: "b" }]);
+    assert.notEqual(first, state.importedEvents.find((item) => item.sourceId === "b").id);
+    await assert.rejects(slice.hideImportedEvent({ sourceId: "a", externalId: "" }), /stable external identity/);
+  } finally {
+    delete globalThis.__calendarTestBatch;
+    delete globalThis.__calendarTestRecords;
+  }
+});
+
+test("disabled sources and locally hidden imported events are not rendered", () => {
+  const date = new Date();
+  const event = (id, sourceId) => ({
+    id, externalId: id, sourceId, name: id, startDate: date, isAllDay: true,
+    visibility: { calendar: true },
+  });
+  globalThis.__calendarTestState = {
+    children: [], sportsClasses: [], bankHolidays: [], customEvents: [],
+    importedEvents: [event("Disabled event", "disabled"), event("Hidden event", "enabled"), event("Visible event", "enabled")],
+    calendarSources: [{ id: "disabled", enabled: false }, { id: "enabled", enabled: true }],
+    hiddenImportedEvents: [{ sourceId: "enabled", externalId: "Hidden event", recurrenceId: "" }],
+    userProfile: { selectedDateCategories: [] },
+  };
+  try {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CalendarPage)));
+    assert.doesNotMatch(html, /Disabled event|Hidden event/);
+    assert.match(html, /Visible event/);
+  } finally {
+    delete globalThis.__calendarTestState;
+  }
 });

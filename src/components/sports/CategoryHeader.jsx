@@ -1,139 +1,304 @@
 import { useState, useEffect } from "react";
 import { DEFAULT_UI_LABELS } from "../../utils/DEFAULT_LABELS";
 
+/* =========================================================
+   DESIGN
+========================================================= */
+
+const C = {
+  navy: "#1f2a44",
+  purple: "#b300ff",
+  purpleLight: "#f9efff",
+  border: "#e5e7eb",
+  muted: "#64748b",
+  white: "#ffffff",
+};
+
+const primaryButton = {
+  background: C.purple,
+  color: C.white,
+  border: "1px solid transparent",
+  borderRadius: 10,
+  padding: "8px 16px",
+  fontWeight: 600,
+};
+
+const secondaryButton = {
+  background: C.white,
+  color: C.navy,
+  border: `1px solid ${C.border}`,
+  borderRadius: 10,
+  padding: "8px 16px",
+  fontWeight: 600,
+};
+
+/* =========================================================
+   CATEGORY HEADER
+========================================================= */
+
 export default function CategoryHeader({
   sport,
   category,
   updateCategory,
-  readOnly = false
+  readOnly = false,
 }) {
   const [editing, setEditing] = useState(false);
 
   const [name, setName] = useState(category.name);
-  const [description, setDescription] = useState(category.description || "");
+  const [description, setDescription] = useState(
+    category.description || ""
+  );
 
-  // ⭐ Sync when switching categories
+  const [error, setError] = useState("");
+
+  const categoryLabel =
+    sport.uiLabels?.categoryName?.trim() ||
+    DEFAULT_UI_LABELS.categoryName;
+
+  /* ---------------------------------------------------------
+     SYNC WHEN CATEGORY CHANGES
+  --------------------------------------------------------- */
+
   useEffect(() => {
     setName(category.name);
     setDescription(category.description || "");
-  }, [category.id]);
+    setEditing(false);
+    setError("");
+  }, [
+    category.id,
+    category.name,
+    category.description,
+  ]);
 
-  const save = () => {
-    updateCategory(sport.id, category.id, {
-      name: name.trim(),
-      description: description.trim()
-      // ⭐ Levels removed — sport now owns levels
-    });
+  /* ---------------------------------------------------------
+     EDIT
+  --------------------------------------------------------- */
+
+  const startEditing = () => {
+    if (readOnly) return;
+
+    setName(category.name);
+    setDescription(category.description || "");
+    setError("");
+    setEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setName(category.name);
+    setDescription(category.description || "");
+    setError("");
     setEditing(false);
   };
 
-  return (
-    <div
-      className="mb-4"
-      style={{
-        width: "100%",
-        background: "white",
-        borderRadius: "16px",
-        border: "1px solid #e6e6e6",
-        padding: "16px"
-      }}
-    >
-      {!editing && (
-        <>
-          <h3
-            className="h4 mb-2"
-            style={{ color: "#1f2a44", fontWeight: 600 }}
-          >
-            {sport.uiLabels.categoryName?.trim() || DEFAULT_UI_LABELS.categoryName} Details
-          </h3>
+  /* ---------------------------------------------------------
+     SAVE
+  --------------------------------------------------------- */
 
-          <div
-            style={{
-              color: "#b300ff",
-              fontWeight: 700,
-              fontSize: "20px",
-              marginBottom: "6px"
-            }}
-          >
-            {category.name}
+  const save = () => {
+    if (readOnly) return;
+
+    const cleanName = name.trim();
+
+    if (!cleanName) {
+      setError(`${categoryLabel} name is required.`);
+      return;
+    }
+
+    updateCategory(sport.id, category.id, {
+      name: cleanName,
+      description: description.trim(),
+    });
+
+    setError("");
+    setEditing(false);
+  };
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
+
+  return (
+    <div style={{ width: "100%" }}>
+      {!editing ? (
+        <>
+          {/* VIEW MODE */}
+
+          <div className="d-flex flex-wrap justify-content-between align-items-start gap-3">
+            <div
+              style={{
+                flex: 1,
+                minWidth: 0,
+              }}
+            >
+              <div
+                className="small fw-semibold mb-2"
+                style={{
+                  color: C.muted,
+                }}
+              >
+                {categoryLabel}
+              </div>
+
+              <h4
+                className="h5 mb-2"
+                style={{
+                  color: C.purple,
+                  fontWeight: 700,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {category.name}
+              </h4>
+
+              {category.description ? (
+                <p
+                  className="mb-0"
+                  style={{
+                    color: C.muted,
+                    lineHeight: 1.6,
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {category.description}
+                </p>
+              ) : (
+                <p
+                  className="small mb-0"
+                  style={{ color: C.muted }}
+                >
+                  No description added.
+                </p>
+              )}
+            </div>
+
+            {!readOnly && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={secondaryButton}
+                onClick={startEditing}
+              >
+                ✏️ Edit {categoryLabel}
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* EDIT MODE */}
+
+          <div className="mb-3">
+            <h4
+              className="h5 mb-1"
+              style={{
+                color: C.navy,
+                fontWeight: 700,
+              }}
+            >
+              Edit {categoryLabel}
+            </h4>
+
+            <p
+              className="small mb-0"
+              style={{ color: C.muted }}
+            >
+              Update the name and description for this category.
+            </p>
           </div>
 
-          {category.description && (
-            <div className="text-muted small mb-2">
-              {category.description}
+          {/* NAME */}
+
+          <div className="mb-3">
+            <label
+              htmlFor="category-name"
+              className="form-label fw-semibold"
+              style={{ color: C.navy }}
+            >
+              {categoryLabel} Name
+            </label>
+
+            <input
+              id="category-name"
+              className="form-control"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError("");
+              }}
+              placeholder={`${categoryLabel} name`}
+              maxLength={100}
+              style={{
+                borderRadius: 12,
+                borderColor: C.border,
+              }}
+            />
+          </div>
+
+          {/* DESCRIPTION */}
+
+          <div className="mb-3">
+            <label
+              htmlFor="category-description"
+              className="form-label fw-semibold"
+              style={{ color: C.navy }}
+            >
+              Description
+            </label>
+
+            <textarea
+              id="category-description"
+              className="form-control"
+              value={description}
+              onChange={(event) =>
+                setDescription(event.target.value)
+              }
+              placeholder="Add a description..."
+              rows={3}
+              style={{
+                borderRadius: 12,
+                borderColor: C.border,
+                resize: "vertical",
+              }}
+            />
+          </div>
+
+          {/* ERROR */}
+
+          {error && (
+            <div
+              role="alert"
+              className="small mb-3"
+              style={{
+                color: "#b91c1c",
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
+                borderRadius: 10,
+                padding: 12,
+              }}
+            >
+              {error}
             </div>
           )}
 
-          {!readOnly && <div className="d-flex justify-content-end">
+          {/* ACTIONS */}
+
+          <div className="d-flex flex-wrap justify-content-end gap-2">
             <button
+              type="button"
               className="btn"
-              style={{
-                backgroundColor: "#b300ff",
-                color: "white",
-                fontWeight: 600,
-                borderRadius: "10px",
-                padding: "6px 14px"
-              }}
-              onClick={() => setEditing(true)}
-            >
-              Edit Category
-            </button>
-          </div>}
-        </>
-      )}
-
-      {!readOnly && editing && (
-        <>
-          <h3
-            className="h4 mb-3"
-            style={{ color: "#1f2a44", fontWeight: 600 }}
-          >
-            Edit {sport.uiLabels.categoryName?.trim() || DEFAULT_UI_LABELS.categoryName }
-          </h3>
-
-          <input
-            className="form-control mb-3"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            placeholder="Category name"
-            style={{ borderRadius: "12px" }}
-          />
-
-          <textarea
-            className="form-control mb-3"
-            value={description}
-            onChange={e => setDescription(e.target.value)}
-            placeholder="Description"
-            rows={3}
-            style={{ borderRadius: "12px" }}
-          />
-
-          <div className="d-flex gap-2 justify-content-end">
-            <button
-              className="btn"
-              style={{
-                backgroundColor: "#b300ff",
-                color: "white",
-                fontWeight: 600,
-                borderRadius: "12px",
-                padding: "6px 14px"
-              }}
-              onClick={save}
-            >
-              Save
-            </button>
-
-            <button
-              className="btn btn-light"
-              style={{
-                borderRadius: "12px",
-                border: "1px solid #dcdcdc",
-                fontWeight: 600,
-                padding: "6px 14px"
-              }}
-              onClick={() => setEditing(false)}
+              style={secondaryButton}
+              onClick={cancelEditing}
             >
               Cancel
+            </button>
+
+            <button
+              type="button"
+              className="btn"
+              style={primaryButton}
+              onClick={save}
+            >
+              Save Changes
             </button>
           </div>
         </>

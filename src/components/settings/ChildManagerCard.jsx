@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import ChildAvatar from "../ChildAvatar";
 import { useAppStore } from "@/store/useAppStore";
 import { getLocalAuthority } from "@/services/getLocalAuthority";
+import { RELATIONSHIP_OPTIONS, resolveRelationship } from "../../utils/relationships";
 
 export default function ChildManagerCard({ child }) {
   const activeChild = useAppStore(s => s.activeChild);
@@ -34,6 +36,10 @@ export default function ChildManagerCard({ child }) {
     child.schoolAuthority || ""
   );
 
+  const [childEmail, setChildEmail] = useState(
+    child.email || ""
+  );
+
   const [editSchool, setEditSchool] = useState(
     child.school || ""
   );
@@ -60,6 +66,7 @@ export default function ChildManagerCard({ child }) {
       lastName: editLastName,
       preferredName: editPreferredName,
       dob: editDob,
+      email: childEmail,
       gender: editGender,
       age: calculateAge(editDob),
       preferredSport: editSport.trim(),
@@ -105,6 +112,7 @@ export default function ChildManagerCard({ child }) {
           Preferred: {child.preferredName || fullName} <br />
           Gender: {child.gender || "Not set"} <br />
           Age: {child.age} <br />
+          Email: {child.email || "Not set"} <br />
           Sport: {child.preferredSport || "None"} <br />
           School Local Authority: {child.schoolAuthority || "Not set"} <br />
           School: {child.school || "Not set"} <br />
@@ -175,7 +183,7 @@ export default function ChildManagerCard({ child }) {
         </h4>
 
         {familyMembers.map(member => {
-          const relObj = relationships[member.uid] || {};
+          const relObj = resolveRelationship(member, child);
           const role = relObj.role || "";
           const knownAs = relObj.knownAs || "";
 
@@ -188,6 +196,67 @@ export default function ChildManagerCard({ child }) {
                 <strong style={{ color: "#1f2a44" }}>{member.name}</strong>
                 <div className="text-muted small">{member.email}</div>
               </div>
+
+<div
+  className="mt-4 pt-3 mb-3"
+  style={{
+    textAlign: "left",
+    borderTop: "1px solid #eee",
+  }}
+>
+  <h5
+    className="h6 mb-1"
+    style={{
+      color: "#1f2a44",
+      fontWeight: 700,
+    }}
+  >
+    Child Account Access
+  </h5>
+
+  <p className="small text-muted mb-3">
+    Optional. Add an email address if this child will have
+    their own Piper Tracker login.
+  </p>
+
+  <div className="mb-3">
+    <label className="form-label">
+      Child Email Address
+      <span className="text-muted"> (optional)</span>
+    </label>
+
+    <input
+      type="email"
+      className="form-control"
+      style={{ borderRadius: "12px" }}
+      value={childEmail}
+      onChange={(e) => setChildEmail(e.target.value)}
+      placeholder="child@email.com"
+    />
+  </div>
+
+  <div
+    style={{
+      background: "#f8f9ff",
+      border: "1px solid #e5d6ff",
+      borderRadius: "12px",
+      padding: "12px",
+      color: "#555",
+      fontSize: "0.9rem",
+    }}
+  >
+    📱 Children can access Piper Tracker in two ways:
+    <br /><br />
+
+    • Their own account using an email address
+    <br />
+    • Child View mode on a shared family device by logging in with your account and changing to Child View mode in { <Link to="/settings/device">Device Management</Link> }
+
+    <br /><br />
+
+    You can set this up later from Settings.
+  </div>
+</div>
 
               {/* RIGHT COLUMN */}
               <div className="col-12 col-md-6">
@@ -209,14 +278,7 @@ export default function ChildManagerCard({ child }) {
                   }
                 >
                   <option value="">Select relationship</option>
-                  <option value="Mum">Mum</option>
-                  <option value="Dad">Dad</option>
-                  <option value="Guardian">Guardian</option>
-                  <option value="Grandparent">Grandparent</option>
-                  <option value="Sibling">Sibling</option>
-                  <option value="Coach">Coach</option>
-                  <option value="Family Friend">Family Friend</option>
-                  <option value="Other">Other</option>
+                  {RELATIONSHIP_OPTIONS.map(option => <option key={option} value={option}>{option}</option>)}
                 </select>
 
                 <input

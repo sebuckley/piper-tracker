@@ -1,16 +1,23 @@
 import { useEffect, useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 
-export default function AcceptInviteScreen({ user }) {
+export default function AcceptInviteScreen({ invitationKey }) {
   const [accepted, setAccepted] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function run() {
-      const ok = await useAppStore.getState().acceptInvite(user.uid, user.email);
-      setAccepted(ok);
+      try {
+        const ok = await useAppStore.getState().acceptInvite(invitationKey);
+        setAccepted(ok);
+      } catch (err) {
+        setError(err.message || "The invitation could not be accepted.");
+      }
     }
     run();
-  }, [user]);
+  }, [invitationKey]);
+
+  if (error) return <div className="alert alert-danger" role="alert">{error}</div>;
 
   if (!accepted) {
     return null; // no invite → skip screen

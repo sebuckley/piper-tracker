@@ -1,4 +1,3 @@
-import React from "react";
 import { Link } from "react-router-dom";
 import { useAddedByName } from "../../utils/useAddedByName";
 import { resolveAchievementEmoji } from "../../utils/achievementEmojis";
@@ -15,17 +14,20 @@ export default function ActivityCard({
   const type = activity.type.toLowerCase();
   const isNegative = activity.stars < 0;
   const isFeedback = type === "feedback";
+  const isChore = type === "chore";
   const hideStars = isFeedback && !activity.stars;
 
   // Accent colours based on type
   const accentColor =
     type === "achievement"
-      ? "#f5b800" // gold
+      ? "#f5b800"
+      : isChore
+      ? "#8b5cf6"
       : isFeedback && hideStars
       ? "#b300ff"
       : isNegative
-      ? "#cc0033" // negative behaviour
-      : "#28a745"; // positive behaviour
+      ? "#cc0033"
+      : "#28a745";
 
   const starText = isNegative
     ? `-${Math.abs(activity.stars)} ⭐`
@@ -34,9 +36,14 @@ export default function ActivityCard({
   const showAccentBar = !showButtons;
 
   // ICONS
-  const icon = type === "achievement"
-    ? resolveAchievementEmoji(activity.emoji)
-    : isFeedback && hideStars ? "💬" : "⭐";
+  const icon =
+    type === "achievement"
+      ? resolveAchievementEmoji(activity.emoji)
+      : isChore
+      ? activity.icon || "🧹"
+      : isFeedback && hideStars
+      ? "💬"
+      : "⭐";
 
   return (
     <div
@@ -49,23 +56,38 @@ export default function ActivityCard({
         transition: "transform 0.15s ease",
         cursor: "pointer"
       }}
-      onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.01)")}
-      onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
+      onMouseEnter={(e) =>
+        (e.currentTarget.style.transform = "scale(1.01)")
+      }
+      onMouseLeave={(e) =>
+        (e.currentTarget.style.transform = "scale(1)")
+      }
     >
       {/* LEFT SIDE */}
-      <div style={{ display: "flex", alignItems: "center", gap: "12px", flexGrow: 1 }}>
-        
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          flexGrow: 1
+        }}
+      >
         {/* ICON */}
-        <span style={{ fontSize: showButtons ? "20px" : "26px", color: accentColor }}>
+        <span
+          style={{
+            fontSize: showButtons ? "20px" : "26px",
+            color: accentColor
+          }}
+        >
           {icon}
         </span>
 
-        {/* ACCENT BAR (only when no buttons) */}
+        {/* ACCENT BAR */}
         {showAccentBar && (
           <div
             style={{
               width: "4px",
-             alignSelf: "stretch",   // ⭐ makes it match the full height of the left column
+              alignSelf: "stretch",
               backgroundColor: accentColor,
               borderRadius: "4px"
             }}
@@ -74,25 +96,50 @@ export default function ActivityCard({
 
         {/* TEXT BLOCK */}
         <div style={{ flexGrow: 1, textAlign: "left" }}>
-          <strong style={{ color: "#1f2a44", fontSize: "16px" }}>
+          <strong
+            style={{
+              color: "#1f2a44",
+              fontSize: "16px"
+            }}
+          >
             {activity.type}: {activity.title}
           </strong>
 
-          <div className="text-muted small">{activity.description}</div>
+          <div className="text-muted small">
+            {activity.description}
+          </div>
+
+          {type === "achievement" && activity.name && (
+            <div className="text-muted small">
+              Activity: {activity.name}
+            </div>
+          )}
 
           <div className="text-muted small">
             {new Date(activity.date).toLocaleString()}
           </div>
 
           {activity.link && (
-            <Link to={activity.link} style={{ color: "#b300ff", fontWeight: 600, fontSize: "14px" }}>
-              View full feedback →
+            <Link
+              to={activity.link}
+              style={{
+                color: "#b300ff",
+                fontWeight: 600,
+                fontSize: "14px"
+              }}
+            >
+              {isChore
+                ? "View chore →"
+                : "View full feedback →"}
             </Link>
           )}
 
-          {/* ⭐ ADDED BY */}
+          {/* ADDED BY */}
           {activity.addedBy && (
-            <div className="text-muted small" style={{ fontStyle: "italic" }}>
+            <div
+              className="text-muted small"
+              style={{ fontStyle: "italic" }}
+            >
               Added by {resolveName(activity.addedBy)}
             </div>
           )}

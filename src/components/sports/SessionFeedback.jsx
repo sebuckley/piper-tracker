@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import { getRoutineSkillFeedback } from "./feedbackDetails";
 import FeedbackEntryDetails from "./FeedbackEntryDetails";
 import "./SessionFeedback.css";
+import StarRatingInput from "../reusable/starInput";
 
 export default function SessionFeedback() {
   const { sportId } = useParams();
@@ -221,11 +222,18 @@ export default function SessionFeedback() {
 
   return (
     <>
+
+    {import.meta.env.DEV &&
+
       <div className="mb-3">
+
         <button className="btn app-btn-secondary" onClick={addDummy}>
           Add Dummy Feedback
         </button>
+      
       </div>
+
+    }
 
 
         <div
@@ -270,41 +278,30 @@ export default function SessionFeedback() {
             ))}
           </div>
 
+
           {/* ⭐ SIMPLE FEEDBACK */}
           {mode === "simple" && (
             <div className="mb-4">
-              <label className="form-label fw-bold">Feedback</label>
+
+              <label className="form-label fw-bold">
+                Feedback
+              </label>
+
               <textarea
                 className="form-control mb-3"
                 rows="4"
                 placeholder="How did the session go?"
                 value={notes}
-                onChange={e => setNotes(e.target.value)}
+                onChange={(e) => setNotes(e.target.value)}
                 style={{ borderRadius: "12px" }}
               />
 
-              <label className="form-label fw-bold">Stars</label>
-              <div className="d-flex align-items-center gap-2">
-                <button
-                  className="btn app-btn-secondary"
-                  aria-label="Remove one star"
-                  onClick={() => setSimpleStars(s => Math.max(0, s - 1))}
-                >
-                  −
-                </button>
-                <div style={{ fontSize: "28px", minWidth: "120px", textAlign: "center" }}>
-                  {simpleStars === 0
-                    ? <span style={{ color: "#ccc", fontSize: "16px" }}>No stars</span>
-                    : <span style={{ color: "#f5b800" }}>{"⭐".repeat(Math.min(simpleStars, 5))}{simpleStars > 5 ? ` ${simpleStars}` : ""}</span>}
-                </div>
-                <button
-                  className="btn app-btn-secondary"
-                  aria-label="Add one star"
-                  onClick={() => setSimpleStars(s => s + 1)}
-                >
-                  +
-                </button>
-              </div>
+              <StarRatingInput
+                value={simpleStars}
+                onChange={setSimpleStars}
+                label="Stars"
+              />
+
             </div>
           )}
 
@@ -381,82 +378,82 @@ export default function SessionFeedback() {
           )}
 
           {/* ⭐ SKILLS / ROUTINES GROUPED BY LEVEL */}
-{selectedType && category && (
-  <div className="mb-4">
-    <h3 className="h4 mb-2" style={{ color: "#1f2a44", fontWeight: 600 }}>
-      {selectedType === "skill" ? "Skills" : "Routines"}
-    </h3>
+          {selectedType && category && (
+            <div className="mb-4">
+              <h3 className="h4 mb-2" style={{ color: "#1f2a44", fontWeight: 600 }}>
+                {selectedType === "skill" ? "Skills" : "Routines"}
+              </h3>
 
-    {(() => {
-      // Extract levels dynamically
-      const levels = [...new Set(items.map(i => i.level).filter(Boolean))];
+              {(() => {
+                // Extract levels dynamically
+                const levels = [...new Set(items.map(i => i.level).filter(Boolean))];
 
-      // If no levels → show ungrouped
-      if (levels.length === 0) {
-        return (
-          <div className="d-flex flex-wrap gap-2 mb-4">
-            {items.map(item => (
-              <button
-                key={item.id}
-                onClick={() => changeSelection("item", item.id)}
-                className="btn"
-                style={{
-                  borderRadius: "12px",
-                  padding: "10px 14px",
-                  fontWeight: 600,
-                  backgroundColor:
-                    selectedItem === item.id ? "#b300ff" : "white",
-                  color: selectedItem === item.id ? "white" : "#1f2a44",
-                  border: selectedItem === item.id
-                    ? "2px solid #b300ff"
-                    : "2px solid #e6e6e6"
-                }}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
-        );
-      }
+                // If no levels → show ungrouped
+                if (levels.length === 0) {
+                  return (
+                    <div className="d-flex flex-wrap gap-2 mb-4">
+                      {items.map(item => (
+                        <button
+                          key={item.id}
+                          onClick={() => changeSelection("item", item.id)}
+                          className="btn"
+                          style={{
+                            borderRadius: "12px",
+                            padding: "10px 14px",
+                            fontWeight: 600,
+                            backgroundColor:
+                              selectedItem === item.id ? "#b300ff" : "white",
+                            color: selectedItem === item.id ? "white" : "#1f2a44",
+                            border: selectedItem === item.id
+                              ? "2px solid #b300ff"
+                              : "2px solid #e6e6e6"
+                          }}
+                        >
+                          {item.name}
+                        </button>
+                      ))}
+                    </div>
+                  );
+                }
 
-      // Grouped by detected levels
-      return [...levels, ...(items.some(item => !item.level) ? [null] : [])].map(level => {
-        const group = items.filter(i => level === null ? !i.level : i.level === level);
+                // Grouped by detected levels
+                return [...levels, ...(items.some(item => !item.level) ? [null] : [])].map(level => {
+                  const group = items.filter(i => level === null ? !i.level : i.level === level);
 
-        return (
-          <div key={level} className="mb-3">
-            <div className="small fw-bold mb-2" style={{ color: "#1f2a44" }}>
-              {level || "Other"}
+                  return (
+                    <div key={level} className="mb-3">
+                      <div className="small fw-bold mb-2" style={{ color: "#1f2a44" }}>
+                        {level || "Other"}
+                      </div>
+
+                      <div className="d-flex flex-wrap gap-2">
+                        {group.map(item => (
+                          <button
+                            key={item.id}
+                            onClick={() => changeSelection("item", item.id)}
+                            className="btn"
+                            style={{
+                              borderRadius: "12px",
+                              padding: "10px 14px",
+                              fontWeight: 600,
+                              backgroundColor:
+                                selectedItem === item.id ? "#b300ff" : "white",
+                              color: selectedItem === item.id ? "white" : "#1f2a44",
+                              border: selectedItem === item.id
+                                ? "2px solid #b300ff"
+                                : "2px solid #e6e6e6"
+                            }}
+                          >
+                            {item.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
             </div>
-
-            <div className="d-flex flex-wrap gap-2">
-              {group.map(item => (
-                <button
-                  key={item.id}
-                  onClick={() => changeSelection("item", item.id)}
-                  className="btn"
-                  style={{
-                    borderRadius: "12px",
-                    padding: "10px 14px",
-                    fontWeight: 600,
-                    backgroundColor:
-                      selectedItem === item.id ? "#b300ff" : "white",
-                    color: selectedItem === item.id ? "white" : "#1f2a44",
-                    border: selectedItem === item.id
-                      ? "2px solid #b300ff"
-                      : "2px solid #e6e6e6"
-                  }}
-                >
-                  {item.name}
-                </button>
-              ))}
-            </div>
-          </div>
-        );
-      });
-    })()}
-  </div>
-)}
+          )}
 
 
           {selectedItemRecord && selectedType === "skill" && (
@@ -739,50 +736,49 @@ export default function SessionFeedback() {
           </div>
 
           {/* ⭐ SCORE OUT OF 10 */}
-<h3 className="h4 mb-2" style={{ color: "#1f2a44", fontWeight: 600 }}>
-  Session Score (out of 10)
-</h3>
+          <h3 className="h4 mb-2" style={{ color: "#1f2a44", fontWeight: 600 }}>
+            Session Score (out of 10)
+          </h3>
 
-<div className="d-flex flex-wrap gap-2 mb-3">
-  {[0,1,2,3,4,5,6,7,8,9,10].map(num => (
-    <button
-      key={num}
-      onClick={() => updateScore(num)}
-      className="btn"
-      style={{
-        borderRadius: "12px",
-        padding: "10px 14px",
-        fontWeight: 600,
-        backgroundColor: score === num ? "#b300ff" : "white",
-        color: score === num ? "white" : "#1f2a44",
-        border: score === num
-          ? "2px solid #b300ff"
-          : "2px solid #e6e6e6",
-        minWidth: "48px",
-        textAlign: "center"
-      }}
-    >
-      {num}
-    </button>
-  ))}
-</div>
-
-        {/* ⭐ STAR PREVIEW */}
-        <div className="mb-4">
-          <div className="small fw-bold" style={{ color: "#1f2a44" }}>
-            Stars Awarded:
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            {[0,1,2,3,4,5,6,7,8,9,10].map(num => (
+              <button
+                key={num}
+                onClick={() => updateScore(num)}
+                className="btn"
+                style={{
+                  borderRadius: "12px",
+                  padding: "10px 14px",
+                  fontWeight: 600,
+                  backgroundColor: score === num ? "#b300ff" : "white",
+                  color: score === num ? "white" : "#1f2a44",
+                  border: score === num
+                    ? "2px solid #b300ff"
+                    : "2px solid #e6e6e6",
+                  minWidth: "48px",
+                  textAlign: "center"
+                }}
+              >
+                {num}
+              </button>
+            ))}
           </div>
 
-          <div style={{ fontSize: "28px", marginTop: "6px" }}>
-            {starsAwarded === 0 && <span style={{ color: "#ccc" }}>No stars</span>}
-            {starsAwarded >= 1 && <span style={{ color: "#f5b800" }}>⭐</span>}
-            {starsAwarded >= 2 && <span style={{ color: "#f5b800" }}>⭐</span>}
-            {starsAwarded >= 3 && <span style={{ color: "#f5b800" }}>⭐</span>}
+          {/* ⭐ STARS AWARDED */}
+          <div className="mb-4">
+            <StarRatingInput
+              value={starsAwarded}
+              onChange={setStarsAwarded}
+              label="Stars Awarded"
+            />
+
+            <div className="small text-muted mt-2">
+              Stars are automatically awarded based on the session score,
+              but you can adjust them if needed.
+            </div>
           </div>
-        </div>
           </>
           )}
-
 
           {/* ⭐ SAVE */}
           {formError && <div className="alert alert-danger" role="alert">{formError}</div>}

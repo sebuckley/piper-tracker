@@ -65,9 +65,21 @@ export default function CalendarSourcesPage() {
   const [syncUrl, setSyncUrl] = useState("");
   const [category, setCategory] = useState("schoolHoliday");
   const [icsFile, setIcsFile] = useState(null);
+  const [sourceError, setSourceError] = useState("");
+
+  const runSourceAction = async (action) => {
+    try { await action(); setSourceError(""); }
+    catch (error) {
+      console.error("Calendar source action failed", error);
+      setSourceError(error.message || "Calendar source action failed.");
+    }
+  };
 
   useEffect(() => {
-    loadCalendarSources();
+    loadCalendarSources().catch((error) => {
+      console.error("Could not load calendar sources", error);
+      setSourceError("Could not load calendar sources.");
+    });
   }, [loadCalendarSources]);
 
 const handleAddSource = async (
@@ -80,18 +92,28 @@ const handleAddSource = async (
   const sourceId =
     crypto.randomUUID();
 
-  await addCalendarSource({
-    id: sourceId,
-    name,
-    syncUrl,
-    category,
-    type: "ics"
-  });
+  try {
+    await addCalendarSource({
+      id: sourceId,
+      name,
+      syncUrl,
+      category,
+      type: "ics"
+    });
+  } catch (error) {
+    console.error("Could not create calendar source", error);
+    setSourceError("Could not create the calendar source.");
+    return;
+  }
 
   if (icsFile) {
     try {
       const icsText =
         await icsFile.text();
+
+      if (!/BEGIN:VCALENDAR/i.test(icsText) || !/END:VCALENDAR/i.test(icsText)) {
+        throw new Error("The file is not a complete calendar.");
+      }
 
       const events =
         parseICS(
@@ -112,6 +134,11 @@ const handleAddSource = async (
         "ICS import failed",
         error
       );
+      setSourceError("The calendar source was created, but importing its events failed.");
+      setName("");
+      setSyncUrl("");
+      setIcsFile(null);
+      return;
     }
   }
 
@@ -119,6 +146,7 @@ const handleAddSource = async (
   setSyncUrl("");
   setCategory("schoolHoliday");
   setIcsFile(null);
+  setSourceError("");
 };
 
   const handleVisibilityToggle =
@@ -176,6 +204,7 @@ const handleAddSource = async (
         >
         Calendar Sources
         </h2>
+        {sourceError && <div role="alert" className="alert alert-danger">{sourceError}</div>}
 
         {child && (
         <div
@@ -445,16 +474,20 @@ const handleAddSource = async (
             calendarSources
         }
         handleVisibilityToggle={
-            handleVisibilityToggle
+            (source, key) => runSourceAction(() => handleVisibilityToggle(source, key))
         }
         syncCalendarSource={
-            syncCalendarSource
+            (id) => runSourceAction(() => syncCalendarSource(id))
         }
         toggleCalendarSource={
-            toggleCalendarSource
+            (id) => runSourceAction(() => toggleCalendarSource(id))
         }
         deleteCalendarSource={
-            deleteCalendarSource
+            (id) => {
+              if (window.confirm("Remove this source and its local imported events? The external calendar is unchanged.")) {
+                runSourceAction(() => deleteCalendarSource(id));
+              }
+            }
         }
         />
     </div>

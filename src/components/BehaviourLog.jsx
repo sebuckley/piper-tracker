@@ -12,7 +12,7 @@ export default function BehaviourLog() {
   const now = new Date();
 
 const filteredLogs = logs
-  .map(log => ({ ...log, type: "behaviour" }))   // inject type
+  .map(log => ({ ...log, type: "behaviour", title: log.category }))
   .filter(log => {
 
    

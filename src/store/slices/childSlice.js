@@ -43,9 +43,17 @@ export const createChildrenSlice = (set, get) => ({
   // ---------------------------------------------------------
   // SET ACTIVE CHILD
   // ---------------------------------------------------------
-  setActiveChild: (childId) => {
-    if (get().activeChild !== childId) set({ activeChild: childId, loadingData: Boolean(childId) });
-  },
+setActiveChild: (childId) => {
+  console.log("Current", get().activeChild);
+  console.log("Requested", childId);
+
+  if (get().activeChild !== childId) {
+    set({
+      activeChild: childId,
+      loadingData: Boolean(childId),
+    });
+  }
+},
 
   addChild: async (child) => {
     const { familyGroupId, encryptionKey, userProfile, deviceId } = get();

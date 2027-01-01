@@ -13,11 +13,22 @@
   height: 36px;
   padding: 0;
   border-radius: 50%;
-  display: inline-flex;
+
+  display: flex;
   align-items: center;
   justify-content: center;
+
   font-size: 1.4rem;
+  font-weight: 700;
   line-height: 1;
+
+  text-align: center;
+}
+
+.calendar-add-action span {
+  display: block;
+  line-height: 1;
+  transform: translateY(-1px);
 }
 
 .calendar-item-heading {
@@ -49,25 +60,24 @@
   flex: 1;
 }
 
-.calendar-all-day-section {
-  min-height: 80px;
-}
-
-.calendar-cruise-section {
-  min-height: 52px;
-}
-
-.calendar-activities-section {
-  min-height: 112px;
-}
-
-.calendar-countdowns-section {
-  min-height: 24px;
-}
-
 .calendar-pagination-section {
   min-height: 38px;
   margin-top: auto;
+}
+
+.calendar-event-rows {
+  height: 360px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.calendar-countdowns-section {
+  height: 30px;
+}
+
+.calendar-pagination-section {
+  height: 40px;
 }
 
 .calendar-event-grid {
@@ -179,7 +189,6 @@
 .calendar-week-icon .calendar-event-icon {
   width: 100%;
   height: 100%;
-  object-fit: contain;
 }
 
 .calendar-week-icon svg {

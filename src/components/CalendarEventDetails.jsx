@@ -1,12 +1,12 @@
 import { flightDetails, getCruiseDayEvents } from "../utils/calendarDetails";
 import CogIcon from "./reusable/icons/cog";
 
-export function CalendarEventIcon({ event, fallback }) {
+export function CalendarEventIcon({ event, fallback, size="40px" }) {
   const icon = event.image || event.icon || fallback;
   if (!icon) return null;
   return typeof icon === "string" && (icon.startsWith("./") || icon.startsWith("http"))
-    ? <img className="calendar-event-icon" src={icon} alt="" />
-    : <span aria-hidden="true">{icon}</span>;
+    ? <img className="calendar-event-icon" src={icon} alt="" style={{ width: size, height: size, borderRadius: "10px" }} />
+    : <span aria-hidden="true" style={{ fontSize: size }}>{icon}</span>;
 }
 
 export function CalendarItemEdit({ event, date, editableItems, onEdit, colour }) {

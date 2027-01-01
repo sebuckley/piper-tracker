@@ -24,7 +24,7 @@ export const dancingTemplates = [
       secondary: "#fff"
     },
 
-    icon: "💃",
+    icon: "🧑‍🩰",
     
     uiLabels: {
       routineName: "Routine",

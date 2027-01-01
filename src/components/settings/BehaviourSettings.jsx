@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
 import { Link } from "react-router-dom";
+import { BEHAVIOUR_HELP } from "../../utils/uxCopy";
 
 export default function BehaviourTemplates() {
   const behaviourTemplates = useAppStore(s => s.behaviourTemplates);
@@ -67,6 +68,9 @@ export default function BehaviourTemplates() {
       >
         Behaviour Templates
       </h2>
+      <p className="mb-3" style={{ color: "#555", textAlign: "left" }}>
+        Behaviour is for {BEHAVIOUR_HELP.description.toLowerCase()} Examples: {BEHAVIOUR_HELP.examples.toLowerCase()} Templates are quick-pick shortcuts when giving stars.
+      </p>
 
       {/* Section Header + Add Button */}
       <div className="d-flex justify-content-between align-items-center mb-3">

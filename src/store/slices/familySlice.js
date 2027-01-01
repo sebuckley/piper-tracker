@@ -94,7 +94,9 @@ export const createFamilySlice = (set, get) => ({
         email: m.email || profile.email || "",
         role: m.role || "viewer",
         name: profile.name || profile.preferredName || m.email.split("@")[0],
-        avatarUrl: profile.avatarUrl || null
+        avatarUrl: profile.avatarUrl || null,
+        relationshipRole: typeof m.relationshipRole === "string" ? m.relationshipRole : "",
+        knownAs: typeof m.knownAs === "string" ? m.knownAs : ""
       });
     }
 
@@ -140,8 +142,19 @@ export const createFamilySlice = (set, get) => ({
   // ---------------------------------------------------------
   // INVITES
   // ---------------------------------------------------------
-  inviteFamilyMember: async (email, role = "editor") => {
-    return familyRequest("create-invitation", { email, role });
+  inviteFamilyMember: async (email, role = "editor", relationship = {}) => {
+    const { role: relationshipRole = "", knownAs = "" } = relationship || {};
+    return familyRequest("create-invitation", { email, role, relationship: relationshipRole, knownAs });
+  },
+
+  // Saves how the signed-in member is known (e.g. Dad / "Daddy"); works for every role.
+  updateMyRelationship: async ({ role = "", knownAs = "" } = {}) => {
+    await familyRequest("update-my-relationship", { relationship: role, knownAs });
+    const uid = get().user?.uid;
+    set(state => ({
+      familyMembers: state.familyMembers.map(member =>
+        member.uid === uid ? { ...member, relationshipRole: role, knownAs: knownAs.trim() } : member)
+    }));
   },
 
   listFamilyInvitations: async () => familyRequest("list-invitations", {}),

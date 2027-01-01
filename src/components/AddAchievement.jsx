@@ -1,9 +1,13 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import AchievementLog from "./AchievementLog";
 import AchievementEmojiPicker from "./reusable/AchievementEmojiPicker";
+import { ACHIEVEMENT_HELP, CHILD_VIEW_EXPLANATION } from "../utils/uxCopy";
+import StarRatingInput from "./reusable/starInput";
 
 export default function AddAchievement() {
+  const [searchParams] = useSearchParams();
   const addAchievement = useAppStore(s => s.addAchievement);
   const sports = useAppStore(s => s.sportsClasses);
   const templates = useAppStore(s => s.achievementTemplates);
@@ -17,7 +21,7 @@ export default function AddAchievement() {
   const [date, setDate] = useState("");
   const [emoji, setEmoji] = useState("");
 
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1");
 
   const today = new Date().toISOString().slice(0, 16);
 
@@ -43,6 +47,17 @@ export default function AddAchievement() {
   return (
     <div className="container" style={{ maxWidth: "1200px" }}>
 
+      <nav aria-label="Breadcrumb" className="mb-3" style={{ fontSize: "18px", fontWeight: 600, textAlign: "left" }}>
+        <Link to="/stars"     
+        style={{
+        color: "#b300ff",
+        fontWeight: 600,
+        textDecoration: "none"
+        }}>Stars</Link>   
+        <span style={{ color: "#1f2a44", margin: "0 8px" }}>/</span> 
+        <span style={{ color: "#1f2a44" }}>Achievement log</span>
+      </nav> 
+
       {/* Page Title */}
       <h2
         className="h3 mt-3 mb-4"
@@ -55,6 +70,16 @@ export default function AddAchievement() {
       >
         Achievements
       </h2>
+      <p className="text-center mb-4" style={{ color: "#555" }}>
+        {ACHIEVEMENT_HELP.description} Examples: {ACHIEVEMENT_HELP.examples}
+        {!isViewer && (
+          <>
+            <br />
+            You can customise this list to suit your family.{" "}
+            <Link to="/settings/achievements" style={{ color: "#b300ff", fontWeight: 600 }}>Customise achievements →</Link>
+          </>
+        )}
+      </p>
 
       {/* Add Button */}
       {!isViewer && (
@@ -88,7 +113,7 @@ export default function AddAchievement() {
             marginBottom: "20px"
           }}
         >
-          Viewer Mode: Achievements cannot be added on this device.
+          Child View: achievements cannot be added on this device. {CHILD_VIEW_EXPLANATION}
         </div>
       )}
 
@@ -112,25 +137,47 @@ export default function AddAchievement() {
             Add Achievement
           </h3>
 
-          {/* Template Buttons */}
-          <div className="mb-3 d-flex gap-2 flex-wrap">
-            {templates.map(t => (
-              <button
-                key={t.id}
-                className="btn btn-sm"
-                style={{
-                  background: "#b300ff",
-                  color: "white",
-                  borderRadius: "10px",
-                  fontWeight: 600,
-                  padding: "6px 12px"
-                }}
-                onClick={() => applyTemplateToForm(t)}
-              >
-                {t.title}
-              </button>
-            ))}
-          </div>
+{/* Template Buttons */}
+<div className="mb-4 d-flex gap-2 flex-wrap">
+  {templates.map(t => (
+    <button
+      key={t.id}
+      type="button"
+      className="btn d-inline-flex align-items-center gap-2"
+      onClick={() => applyTemplateToForm(t)}
+      style={{
+        backgroundColor: "#faf5ff",
+        color: "#7e22ce",
+        border: "1px solid #e9d5ff",
+        borderRadius: "12px",
+        padding: "14px 12px",
+        minHeight: "52px",
+        fontWeight: 600,
+        fontSize: "14px",
+        lineHeight: "1.4",
+        textAlign: "left",
+        transition: "all 0.15s ease",
+      }}
+    >
+      <span>{t.title}</span>
+
+      <span
+        className="d-inline-flex align-items-center gap-1"
+        style={{
+          backgroundColor: "#f3e8ff",
+          color: "#7e22ce",
+          borderRadius: "8px",
+          padding: "5px 8px",
+          fontSize: "20px",
+          fontWeight: 700,
+          whiteSpace: "nowrap",
+        }}
+      >
+        ⭐ {t.stars ?? 0}
+      </span>
+    </button>
+  ))}
+</div>
 
           {/* Template Dropdown */}
           <select
@@ -192,13 +239,10 @@ export default function AddAchievement() {
           </select>
 
           {/* Stars */}
-          <input
-            type="number"
-            min="1"
-            className="form-control mb-4"
+          <StarRatingInput
             value={stars}
-            onChange={e => setStars(Number(e.target.value))}
-            style={{ borderRadius: "12px", width: "120px" }}
+            onChange={setStars}
+            label="Achievement Stars"
           />
 
           {/* Save + Cancel Buttons */}

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
+import { mockWorkerClient } from "./workerTestSupport.mjs";
 
 test("legacy migration preserves data and blocks unsafe saves", async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: "custom" });
@@ -25,7 +26,7 @@ test("legacy migration preserves data and blocks unsafe saves", async () => {
         data.set(key, value);
       }
     } };
-    globalThis.fetch = async (url, options) => worker.fetch(new Request(url, options), env);
+    globalThis.fetch = await mockWorkerClient(server, worker, env);
 
     const key = crypto.getRandomValues(new Uint8Array(32));
     const state = { activeChild: "child", encryptionKey: key, sportsClasses: [] };
@@ -70,6 +71,7 @@ test("legacy migration preserves data and blocks unsafe saves", async () => {
     data.set("state:child", originalText);
     const staleMigration = await worker.fetch(new Request("http://test/api/state/child/migrate", {
       method: "POST",
+      headers: { Authorization: "Bearer test-token" },
       body: JSON.stringify({ originalHash: "0".repeat(64), record: { payload: { iv: [], cipher: [] } } })
     }), env);
     assert.equal(staleMigration.status, 409);

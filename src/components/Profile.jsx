@@ -1,103 +1,254 @@
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
+
 import { useAppStore } from "../store/useAppStore";
+
 import Avatar from "./Avatar";
 
 import {
-  DATE_CATEGORIES
+  DATE_CATEGORIES,
 } from "../utils/dates";
 
 import {
   CURRENCIES,
-  DEFAULT_CURRENCY
+  DEFAULT_CURRENCY,
 } from "../utils/currency";
+
+// ============================================================
+// COUNTRY OPTIONS
+// ============================================================
+
+export const COUNTRY_OPTIONS = [
+  {
+    code: "GB",
+    name: "United Kingdom",
+  },
+  {
+    code: "IE",
+    name: "Ireland",
+  },
+  {
+    code: "US",
+    name: "United States",
+  },
+  {
+    code: "CA",
+    name: "Canada",
+  },
+  {
+    code: "AU",
+    name: "Australia",
+  },
+  {
+    code: "NZ",
+    name: "New Zealand",
+  },
+  {
+    code: "DE",
+    name: "Germany",
+  },
+  {
+    code: "FR",
+    name: "France",
+  },
+  {
+    code: "ES",
+    name: "Spain",
+  },
+  {
+    code: "IT",
+    name: "Italy",
+  },
+  {
+    code: "NL",
+    name: "Netherlands",
+  },
+  {
+    code: "BE",
+    name: "Belgium",
+  },
+  {
+    code: "PT",
+    name: "Portugal",
+  },
+  {
+    code: "PL",
+    name: "Poland",
+  },
+  {
+    code: "SE",
+    name: "Sweden",
+  },
+  {
+    code: "NO",
+    name: "Norway",
+  },
+  {
+    code: "DK",
+    name: "Denmark",
+  },
+  {
+    code: "FI",
+    name: "Finland",
+  },
+  {
+    code: "CH",
+    name: "Switzerland",
+  },
+  {
+    code: "AT",
+    name: "Austria",
+  },
+  {
+    code: "JP",
+    name: "Japan",
+  },
+  {
+    code: "CN",
+    name: "China",
+  },
+  {
+    code: "IN",
+    name: "India",
+  },
+  {
+    code: "ZA",
+    name: "South Africa",
+  },
+  {
+    code: "AE",
+    name: "United Arab Emirates",
+  },
+  {
+    code: "OTHER",
+    name: "Other country",
+  },
+];
+
+// ============================================================
+// DATE CATEGORY OPTIONS
+// ============================================================
 
 const DATE_CATEGORY_OPTIONS = [
   {
     value: DATE_CATEGORIES.PUBLIC_HOLIDAY,
-    label: "Public Holidays"
+    label: "Public Holidays",
   },
   {
     value: DATE_CATEGORIES.CHRISTIAN,
-    label: "Christian Events"
+    label: "Christian Events",
   },
   {
     value: DATE_CATEGORIES.ISLAMIC,
-    label: "Islamic Events"
+    label: "Islamic Events",
   },
   {
     value: DATE_CATEGORIES.JEWISH,
-    label: "Jewish Events"
+    label: "Jewish Events",
   },
   {
     value: DATE_CATEGORIES.HINDU,
-    label: "Hindu Events"
+    label: "Hindu Events",
   },
   {
     value: DATE_CATEGORIES.BUDDHIST,
-    label: "Buddhist Events"
+    label: "Buddhist Events",
   },
   {
     value: DATE_CATEGORIES.SIKH,
-    label: "Sikh Events"
+    label: "Sikh Events",
   },
   {
     value: DATE_CATEGORIES.SCHOOL_HOLIDAY,
-    label: "School Holidays"
+    label: "School Holidays",
   },
   {
     value: DATE_CATEGORIES.FAMILY,
-    label: "Family Events"
-  }
+    label: "Family Events",
+  },
 ];
 
+// ============================================================
+// PROFILE
+// ============================================================
+
 export default function Profile() {
+  // ==========================================================
+  // STORE
+  // ==========================================================
+
   const user = useAppStore(
-    (s) => s.user
+    (state) => state.user
   );
 
-  const sendPasswordResetEmail =
-    useAppStore(
-      (s) =>
-        s.sendPasswordResetEmail
-    );
+  const userProfile = useAppStore(
+    (state) => state.userProfile
+  );
 
-  const updateUserEmail =
-    useAppStore(
-      (s) => s.updateUserEmail
-    );
+  const setUserProfile = useAppStore(
+    (state) => state.setUserProfile
+  );
 
-  const userProfile =
-    useAppStore(
-      (s) => s.userProfile
-    );
+  const sendPasswordResetEmail = useAppStore(
+    (state) => state.sendPasswordResetEmail
+  );
 
-  const setUserProfile =
-    useAppStore(
-      (s) => s.setUserProfile
-    );
+  const updateUserEmail = useAppStore(
+    (state) => state.updateUserEmail
+  );
 
-  const [firstName, setFirstName] =
-    useState("");
+  // ==========================================================
+  // PROFILE STATE
+  // ==========================================================
 
-  const [lastName, setLastName] =
-    useState("");
+  const [firstName, setFirstName] = useState("");
 
-  const [relationship, setRelationship] =
-    useState("");
+  const [lastName, setLastName] = useState("");
 
-  const [currency, setCurrency] =
-    useState(DEFAULT_CURRENCY);
+  const [relationship, setRelationship] = useState("");
+
+  const [currency, setCurrency] = useState(
+    DEFAULT_CURRENCY
+  );
+
+  const [country, setCountry] = useState("GB");
 
   const [
     selectedDateCategories,
-    setSelectedDateCategories
+    setSelectedDateCategories,
   ] = useState([]);
 
-  const [newEmail, setNewEmail] =
+  const [newEmail, setNewEmail] = useState("");
+
+  // ==========================================================
+  // UI STATE
+  // ==========================================================
+
+  const [savingProfile, setSavingProfile] =
+    useState(false);
+
+  const [updatingEmail, setUpdatingEmail] =
+    useState(false);
+
+  const [resettingPassword, setResettingPassword] =
+    useState(false);
+
+  const [profileMessage, setProfileMessage] =
     useState("");
 
+  const [emailMessage, setEmailMessage] =
+    useState("");
+
+  const [passwordMessage, setPasswordMessage] =
+    useState("");
+
+  // ==========================================================
+  // LOAD PROFILE
+  // ==========================================================
+
   useEffect(() => {
-    if (!userProfile) return;
+    if (!userProfile) {
+      return;
+    }
 
     setFirstName(
       userProfile.firstName || ""
@@ -113,20 +264,156 @@ export default function Profile() {
 
     setCurrency(
       userProfile.currency ||
-        DEFAULT_CURRENCY
+      DEFAULT_CURRENCY
+    );
+
+    // Existing users without a country default to UK.
+    setCountry(
+      userProfile.country || "GB"
     );
 
     setSelectedDateCategories(
-      userProfile.selectedDateCategories || [
-        DATE_CATEGORIES.PUBLIC_HOLIDAY,
-        DATE_CATEGORIES.FAMILY
-      ]
+      Array.isArray(userProfile.selectedDateCategories)
+        ? userProfile.selectedDateCategories
+        : [
+            DATE_CATEGORIES.PUBLIC_HOLIDAY,
+            DATE_CATEGORIES.FAMILY,
+          ]
     );
 
     setNewEmail(
       user?.email || ""
     );
-  }, [userProfile, user]);
+  }, [userProfile, user?.email]);
+
+  // ==========================================================
+  // SAVE PROFILE
+  // ==========================================================
+
+  const handleSaveProfile = async () => {
+    if (savingProfile) {
+      return;
+    }
+
+    setSavingProfile(true);
+    setProfileMessage("");
+
+    try {
+      await setUserProfile({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        relationship: relationship.trim(),
+        currency,
+        country,
+        selectedDateCategories,
+      });
+
+      setProfileMessage(
+        "Your profile has been saved successfully."
+      );
+    } catch (error) {
+      console.error(
+        "Profile save failed:",
+        error
+      );
+
+      setProfileMessage(
+        "Could not save your profile. Please try again."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // ==========================================================
+  // UPDATE EMAIL
+  // ==========================================================
+
+  const handleUpdateEmail = async () => {
+    const email = newEmail.trim();
+
+    if (
+      !email ||
+      email === user?.email ||
+      updatingEmail
+    ) {
+      return;
+    }
+
+    setUpdatingEmail(true);
+    setEmailMessage("");
+
+    try {
+      await updateUserEmail(email);
+
+      setEmailMessage(
+        "Your email update request was processed."
+      );
+    } catch (error) {
+      console.error(
+        "Email update failed:",
+        error
+      );
+
+      setEmailMessage(
+        "Could not update your email. Please try again."
+      );
+    } finally {
+      setUpdatingEmail(false);
+    }
+  };
+
+  // ==========================================================
+  // RESET PASSWORD
+  // ==========================================================
+
+  const handleResetPassword = async () => {
+    if (!user?.email || resettingPassword) {
+      return;
+    }
+
+    setResettingPassword(true);
+    setPasswordMessage("");
+
+    try {
+      await sendPasswordResetEmail(
+        user.email
+      );
+
+      setPasswordMessage(
+        "If this account is eligible, password reset instructions will be sent."
+      );
+    } catch (error) {
+      console.error(
+        "Password reset failed:",
+        error
+      );
+
+      setPasswordMessage(
+        "Could not request a password reset. Please try again."
+      );
+    } finally {
+      setResettingPassword(false);
+    }
+  };
+
+  // ==========================================================
+  // TOGGLE DATE CATEGORY
+  // ==========================================================
+
+  const toggleCategory = (category) => {
+    setSelectedDateCategories((current) =>
+      current.includes(category)
+        ? current.filter(
+            (value) => value !== category
+          )
+        : [...current, category]
+    );
+  };
+
+  // ==========================================================
+  // LOADING
+  // ==========================================================
 
   if (!userProfile) {
     return (
@@ -136,155 +423,176 @@ export default function Profile() {
     );
   }
 
-  console.log("Current user profile:", userProfile);
-
-  const handleSaveProfile =
-    async () => {
-      await setUserProfile({
-        firstName,
-        lastName,
-        relationship,
-        currency,
-        selectedDateCategories
-      });
-    };
-
-  const handleUpdateEmail =
-    async () => {
-      if (
-        !newEmail ||
-        newEmail === user?.email
-      ) {
-        return;
-      }
-
-      await updateUserEmail(
-        newEmail
-      );
-    };
-
-  const handleResetPassword =
-    async () => {
-      if (!user?.email) return;
-
-      await sendPasswordResetEmail(
-        user.email
-      );
-    };
-
-  const toggleCategory = (
-    category
-  ) => {
-    setSelectedDateCategories(
-      (current) =>
-        current.includes(category)
-          ? current.filter(
-              (value) =>
-                value !== category
-            )
-          : [
-              ...current,
-              category
-            ]
-    );
-  };
+  // ==========================================================
+  // RENDER
+  // ==========================================================
 
   return (
     <div
       className="container mt-4"
       style={{
-        maxWidth: "800px"
+        maxWidth: "1200px",
       }}
     >
       <h3 className="mb-4 text-center">
         Your Profile
       </h3>
 
-      <div className="card p-5 shadow-sm mb-5">
+      {/* ======================================================
+          PERSONAL PROFILE
+      ====================================================== */}
+
+      <div className="card p-4 p-md-5 shadow-sm mb-5">
+
+        {/* AVATAR */}
+
         <div className="text-center mb-4">
           <Avatar size={200} />
         </div>
 
+        {/* FIRST NAME */}
+
         <div className="mb-4">
-          <label className="form-label fw-semibold">
+          <label
+            className="form-label fw-semibold"
+            htmlFor="profile-firstname"
+          >
             First Name
           </label>
 
           <input
+            id="profile-firstname"
             className="form-control"
             value={firstName}
-            onChange={(e) =>
-              setFirstName(
-                e.target.value
-              )
+            onChange={(event) =>
+              setFirstName(event.target.value)
             }
           />
         </div>
 
+        {/* LAST NAME */}
+
         <div className="mb-4">
-          <label className="form-label fw-semibold">
+          <label
+            className="form-label fw-semibold"
+            htmlFor="profile-lastname"
+          >
             Last Name
           </label>
 
           <input
+            id="profile-lastname"
             className="form-control"
             value={lastName}
-            onChange={(e) =>
-              setLastName(
-                e.target.value
-              )
+            onChange={(event) =>
+              setLastName(event.target.value)
             }
           />
         </div>
 
+        {/* RELATIONSHIP */}
+
         <div className="mb-4">
-          <label className="form-label fw-semibold">
+          <label
+            className="form-label fw-semibold"
+            htmlFor="profile-relationship"
+          >
             Relationship
           </label>
 
           <input
+            id="profile-relationship"
             className="form-control"
             value={relationship}
-            onChange={(e) =>
-              setRelationship(
-                e.target.value
-              )
+            onChange={(event) =>
+              setRelationship(event.target.value)
             }
           />
         </div>
 
+        {/* ====================================================
+            COUNTRY
+        ==================================================== */}
+
         <div className="mb-4">
-          <label className="form-label fw-semibold">
-            Currency
+
+          <label
+            className="form-label fw-semibold"
+            htmlFor="profile-country"
+          >
+            Country
           </label>
 
           <select
+            id="profile-country"
             className="form-select"
-            value={currency}
-            onChange={(e) =>
-              setCurrency(
-                e.target.value
-              )
+            value={country}
+            onChange={(event) =>
+              setCountry(event.target.value)
             }
           >
-            {CURRENCIES.map((c) => (
+            {COUNTRY_OPTIONS.map((item) => (
               <option
-                key={c.code}
-                value={c.code}
+                key={item.code}
+                value={item.code}
               >
-                {c.code} ({c.symbol})
+                {item.name}
               </option>
             ))}
           </select>
 
           <div className="form-text">
-            Used as the default
-            for new bank
-            accounts.
+            Used to personalise regional settings,
+            including the default clothing and
+            footwear sizes shown in the marketplace.
           </div>
+
         </div>
 
+        {/* ====================================================
+            CURRENCY
+        ==================================================== */}
+
         <div className="mb-4">
+
+          <label
+            className="form-label fw-semibold"
+            htmlFor="profile-currency"
+          >
+            Currency
+          </label>
+
+          <select
+            id="profile-currency"
+            className="form-select"
+            value={currency}
+            onChange={(event) =>
+              setCurrency(event.target.value)
+            }
+          >
+            {CURRENCIES.map((item) => (
+              <option
+                key={item.code}
+                value={item.code}
+              >
+                {item.code} ({item.symbol})
+              </option>
+            ))}
+          </select>
+
+          <div className="form-text">
+            Used as the default currency for
+            new bank accounts.
+          </div>
+
+        </div>
+
+        {/* ====================================================
+            CALENDAR CATEGORIES
+        ==================================================== */}
+
+        <div className="mb-4">
+
           <label className="form-label fw-semibold">
             Calendar Categories
           </label>
@@ -293,17 +601,14 @@ export default function Profile() {
             className="mt-2"
             style={{
               display: "flex",
-              flexDirection:
-                "column",
-              gap: "10px"
+              flexDirection: "column",
+              gap: "10px",
             }}
           >
             {DATE_CATEGORY_OPTIONS.map(
               (category) => (
                 <label
-                  key={
-                    category.value
-                  }
+                  key={category.value}
                   className="form-check"
                 >
                   <input
@@ -313,18 +618,12 @@ export default function Profile() {
                       category.value
                     )}
                     onChange={() =>
-                      toggleCategory(
-                        category.value
-                      )
+                      toggleCategory(category.value)
                     }
                   />
 
-                  <span
-                    className="form-check-label ms-2"
-                  >
-                    {
-                      category.label
-                    }
+                  <span className="form-check-label ms-2">
+                    {category.label}
                   </span>
                 </label>
               )
@@ -332,63 +631,116 @@ export default function Profile() {
           </div>
 
           <div className="form-text">
-            Choose which
-            categories of dates
-            appear in your family
-            calendar and
-            countdowns.
+            Choose which categories of dates
+            appear in your family calendar
+            and countdowns.
           </div>
+
         </div>
 
+        {/* PROFILE FEEDBACK */}
+
+        {profileMessage && (
+          <div
+            className="alert alert-info"
+            role="status"
+          >
+            {profileMessage}
+          </div>
+        )}
+
+        {/* SAVE PROFILE */}
+
         <button
+          type="button"
           className="btn btn-primary w-100"
-          onClick={
-            handleSaveProfile
-          }
+          onClick={handleSaveProfile}
+          disabled={savingProfile}
         >
-          Save Profile
+          {savingProfile
+            ? "Saving Profile..."
+            : "Save Profile"}
         </button>
+
       </div>
 
-      <div className="card p-5 shadow-sm mb-5">
+      {/* ======================================================
+          EMAIL SETTINGS
+      ====================================================== */}
+
+      <div className="card p-4 p-md-5 shadow-sm mb-5">
+
         <h5 className="mb-4">
           Email Settings
         </h5>
 
+        {/* EMAIL */}
+
         <div className="mb-4">
-          <label className="form-label fw-semibold">
+
+          <label
+            className="form-label fw-semibold"
+            htmlFor="profile-email"
+          >
             Email
           </label>
 
           <input
+            id="profile-email"
+            type="email"
             className="form-control"
             value={newEmail}
-            onChange={(e) =>
-              setNewEmail(
-                e.target.value
-              )
+            onChange={(event) =>
+              setNewEmail(event.target.value)
             }
           />
+
         </div>
 
-        <button
-          className="btn btn-secondary w-100 mb-3"
-          onClick={
-            handleUpdateEmail
-          }
-        >
-          Update Email
-        </button>
+        {emailMessage && (
+          <div
+            className="alert alert-info"
+            role="status"
+          >
+            {emailMessage}
+          </div>
+        )}
 
         <button
-          className="btn btn-warning w-100"
-          onClick={
-            handleResetPassword
-          }
+          type="button"
+          className="btn btn-secondary w-100 mb-3"
+          onClick={handleUpdateEmail}
+          disabled={updatingEmail}
         >
-          Reset Password
+          {updatingEmail
+            ? "Updating Email..."
+            : "Update Email"}
         </button>
+
+        {/* PASSWORD RESET */}
+
+        {passwordMessage && (
+          <div
+            className="alert alert-info"
+            role="status"
+          >
+            {passwordMessage}
+          </div>
+        )}
+
+        <button
+          type="button"
+          className="btn btn-warning w-100"
+          onClick={handleResetPassword}
+          disabled={resettingPassword}
+        >
+          {resettingPassword
+            ? "Requesting Reset..."
+            : "Reset Password"}
+        </button>
+
       </div>
+
     </div>
   );
 }

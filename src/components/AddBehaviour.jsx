@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import BehaviourLog from "./BehaviourLog";
+import { BEHAVIOUR_HELP, CHILD_VIEW_EXPLANATION } from "../utils/uxCopy";
+import StarRatingInput from "./reusable/starInput";
 
 export default function AddBehaviour() {
+  const [searchParams] = useSearchParams();
   const addBehaviourLog = useAppStore(s => s.addBehaviourLog);
   const behaviourLogs = useAppStore(s => s.behaviourLogs);
   const behaviourTemplates = useAppStore(s => s.behaviourTemplates);
@@ -14,7 +18,7 @@ export default function AddBehaviour() {
   const [category, setCategory] = useState("");
   const [stars, setStars] = useState(1);
   const [description, setDescription] = useState("");
-  const [showAddForm, setShowAddForm] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1");
 
   const detectType = (t) => {
     if (t.type) return t.type;
@@ -51,6 +55,17 @@ export default function AddBehaviour() {
   return (
     <div className="container" style={{ maxWidth: "1200px" }}>
 
+      <nav aria-label="Breadcrumb" className="mb-3" style={{ fontSize: "18px", fontWeight: 600, textAlign: "left" }}>
+        <Link to="/stars"     
+        style={{
+        color: "#b300ff",
+        fontWeight: 600,
+        textDecoration: "none"
+        }}>Stars</Link>   
+        <span style={{ color: "#1f2a44", margin: "0 8px" }}>/</span> 
+        <span style={{ color: "#1f2a44" }}>Behaviour log</span>
+      </nav>      
+
       {/* Page Title */}
       <h2
         className="h3 mt-3 mb-4"
@@ -63,6 +78,16 @@ export default function AddBehaviour() {
       >
         Behaviour
       </h2>
+      <p className="text-center mb-4" style={{ color: "#555" }}>
+        {BEHAVIOUR_HELP.description} Examples: {BEHAVIOUR_HELP.examples}
+        {!isViewer && (
+          <>
+            <br />
+            You can customise this list to suit your family.{" "}
+            <Link to="/settings/behaviour" style={{ color: "#b300ff", fontWeight: 600 }}>Customise behaviours →</Link>
+          </>
+        )}
+      </p>
 
       {/* Add Button */}
       {!isViewer && (
@@ -96,7 +121,7 @@ export default function AddBehaviour() {
             marginBottom: "20px"
           }}
         >
-          Viewer Mode: Behaviour logs cannot be added on this device.
+          Child View: behaviour logs cannot be added on this device. {CHILD_VIEW_EXPLANATION}
         </div>
       )}
 
@@ -120,67 +145,135 @@ export default function AddBehaviour() {
             {isNegative ? "Remove Stars" : "Award Stars"}
           </h3>
 
-          {/* Positive Behaviour */}
-          <h4
-            className="h5 mb-2"
-            style={{ color: "#1f2a44", fontWeight: 600 }}
-          >
-            Positive Behaviour
-          </h4>
+{/* POSITIVE BEHAVIOUR */}
+<h4
+  className="h5 mb-3"
+  style={{
+    color: "#1f2a44",
+    fontWeight: 600,
+  }}
+>
+  Positive Behaviour
+</h4>
 
-          <div className="mb-3 d-flex gap-2 flex-wrap">
-            {positiveTemplates.map(t => (
-              <button
-                key={t.id}
-                className="btn btn-sm"
-                style={{
-                  background: "#28a745",   // GREEN for positive
-                  color: "white",
-                  borderRadius: "10px",
-                  fontWeight: 600,
-                  padding: "6px 12px"
-                }}
-                onClick={() => {
-                  setCategory(t.category);
-                  setDescription(t.desc);
-                  setStars(Math.abs(t.stars));
-                }}
-              >
-                {t.category} ⭐{Math.abs(t.stars)}
-              </button>
-            ))}
-          </div>
+<div className="d-flex flex-wrap gap-2 mb-4">
+  {positiveTemplates.map((t) => {
+    const isSelected =
+      category === t.category &&
+      stars === Math.abs(t.stars);
 
-          {/* Negative Behaviour */}
-          <h4
-            className="h5 mb-2"
-            style={{ color: "#1f2a44", fontWeight: 600 }}
-          >
-            Negative Behaviour
-          </h4>
+    return (
+      <button
+        key={t.id}
+        type="button"
+        aria-pressed={isSelected}
+        className="btn d-inline-flex align-items-center gap-2"
+        onClick={() => {
+          setCategory(t.category);
+          setDescription(t.desc);
+          setStars(Math.abs(t.stars));
+        }}
+        style={{
+          backgroundColor: isSelected ? "#d1fae5" : "#f0fdf4",
+          color: "#166534",
+          border: isSelected
+            ? "2px solid #16a34a"
+            : "1px solid #bbf7d0",
+          borderRadius: "12px",
+padding: "14px 12px",
+minHeight: "52px",
+fontWeight: 600,
+fontSize: "14px",
+lineHeight: "1.4",
+          textAlign: "left",
+          transition: "all 0.15s ease",
+        }}
+      >
+        <span>{t.category}</span>
 
-          <div className="mb-3 d-flex gap-2 flex-wrap">
-            {negativeTemplates.map(t => (
-              <button
-                key={t.id}
-                className="btn btn-sm"
-                style={{
-                  background: "#cc0033",   // RED for negative
-                  color: "white",
-                  borderRadius: "10px",
-                  fontWeight: 600,
-                  padding: "6px 12px"
-                }}
-                onClick={() => {
-                  setCategory(t.category);
-                  setDescription(t.desc);
-                  setStars(-Math.abs(t.stars));
-                }}
-              >
-                {t.category} ⭐{-Math.abs(t.stars)}
-              </button>
-            ))}
-          </div>
+        <span
+          className="d-inline-flex align-items-center gap-1"
+          style={{
+            backgroundColor: "#dcfce7",
+            color: "#166534",
+            borderRadius: "8px",
+padding: "5px 8px",
+fontSize: "20px",
+            fontWeight: 700,
+            whiteSpace: "nowrap",
+          }}
+        >
+          ⭐ +{Math.abs(t.stars)}
+        </span>
+      </button>
+    );
+  })}
+</div>
+
+{/* NEGATIVE BEHAVIOUR */}
+<h4
+  className="h5 mb-3"
+  style={{
+    color: "#1f2a44",
+    fontWeight: 600,
+  }}
+>
+  Negative Behaviour
+</h4>
+
+<div className="d-flex flex-wrap gap-2 mb-4">
+  {negativeTemplates.map((t) => {
+    const isSelected =
+      category === t.category &&
+      stars === -Math.abs(t.stars);
+
+    return (
+      <button
+        key={t.id}
+        type="button"
+        aria-pressed={isSelected}
+        className="btn d-inline-flex align-items-center gap-2"
+        onClick={() => {
+          setCategory(t.category);
+          setDescription(t.desc);
+          setStars(-Math.abs(t.stars));
+        }}
+        style={{
+          backgroundColor: isSelected ? "#ffe4e6" : "#fff1f2",
+          color: "#9f1239",
+          border: isSelected
+            ? "2px solid #e11d48"
+            : "1px solid #fecdd3",
+          borderRadius: "12px",
+padding: "14px 12px",
+minHeight: "52px",
+fontWeight: 600,
+fontSize: "14px",
+lineHeight: "1.4",
+          textAlign: "left",
+          transition: "all 0.15s ease",
+        }}
+      >
+        <span>{t.category}</span>
+
+        <span
+          className="d-inline-flex align-items-center gap-1"
+          style={{
+            backgroundColor: "#ffe4e6",
+            color: "#9f1239",
+            borderRadius: "8px",
+padding: "5px 8px",
+fontSize: "20px",
+            fontWeight: 700,
+            whiteSpace: "nowrap",
+          }}
+        >
+          ⭐ {-Math.abs(t.stars)}
+        </span>
+      </button>
+    );
+  })}
+</div>
 
           {/* Reason */}
           <label className="form-label" style={{ color: "#1f2a44" }}>
@@ -198,14 +291,12 @@ export default function AddBehaviour() {
           <label className="form-label" style={{ color: "#1f2a44" }}>
             Stars {isNegative ? "Removed" : "Awarded"}
           </label>
-          <input
-            type="number"
-            className="form-control mb-3"
+          <StarRatingInput
             value={stars}
-            onChange={e => setStars(Number(e.target.value))}
-            style={{ borderRadius: "12px", width: "120px" }}
+            onChange={setStars}
+            label="Behaviour Stars"
+            type="behaviour"
           />
-
           {/* Preview */}
           <div
             className="mb-3 p-3"
