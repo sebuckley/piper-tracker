@@ -8,6 +8,7 @@ import RelationshipPrompt from "./RelationshipPrompt";
 import { ACHIEVEMENT_HELP, BEHAVIOUR_HELP } from "../utils/uxCopy";
 import DashboardBankSummary from "./bank/DashboardSummary";
 import ChoresDashboard from "./chores/ChoresDashboard";
+import InstallAppPrompt from "./InstallAppPrompt";
 
 export default function Dashboard() {
   // Unified store selectors
@@ -202,6 +203,7 @@ let activities = [
       {child?.preferredName || child?.firstName ||  "Child"}'s Dashboard
     </h2>
 
+    <InstallAppPrompt />
 
 {/* STARS OVERVIEW */}
 <div className="row g-3 mb-4">
