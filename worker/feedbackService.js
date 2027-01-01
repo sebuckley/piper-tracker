@@ -208,27 +208,24 @@ async function createFeedback(request, env, principal, db) {
 }
 
 async function listFeedback(db) {
-  const items = await db.transaction(async transaction => {
-    const rows = [];
-    let cursor;
-    do {
-      const query = {
-        from: [{ collectionId: "feedback" }],
-        orderBy: [
-          { field: { fieldPath: "submittedAt" }, direction: "DESCENDING" },
-          { field: { fieldPath: "__name__" }, direction: "ASCENDING" }
-        ],
-        limit: 100
-      };
-      if (cursor) query.startAt = { values: [{ referenceValue: cursor }], before: false };
-      const page = await transaction.query(query);
-      const documents = page.filter(row => row.document).map(row => row.document);
-      rows.push(...documents.map(feedbackFromDocument));
-      cursor = documents.length === 100 ? documents[documents.length - 1].name : null;
-    } while (cursor);
-    return { writes: [], result: rows };
-  });
-  return { status: 200, body: items };
+  const rows = [];
+  let cursor;
+  do {
+    const query = {
+      from: [{ collectionId: "feedback" }],
+      orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }],
+      limit: 100
+    };
+    if (cursor) {
+      query.startAt = { values: [{ referenceValue: cursor }], before: false };
+    }
+    const page = await db.query(query);
+    const documents = page.filter(row => row.document).map(row => row.document);
+    rows.push(...documents.map(feedbackFromDocument));
+    cursor = documents.length === 100 ? documents[documents.length - 1].name : null;
+  } while (cursor);
+  rows.sort((a, b) => b.submittedAt - a.submittedAt || b.id.localeCompare(a.id));
+  return { status: 200, body: rows };
 }
 
 async function updateFeedback(request, db, id) {
@@ -363,7 +360,11 @@ export async function feedbackService(request, env, principal, path) {
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
       });
     }
-    console.error(JSON.stringify({ event: "feedback_service_failed", name: error?.name || "Error" }));
+    console.error(JSON.stringify({
+      event: "feedback_service_failed",
+      name: error?.name || "Error",
+      status: Number.isInteger(error?.status) ? error.status : undefined
+    }));
     return new Response(JSON.stringify({ error: "Feedback service is temporarily unavailable. Please retry." }), {
       status: 503,
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }

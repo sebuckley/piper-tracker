@@ -43,6 +43,7 @@ test("feedback service validates screenshots and stores private metadata", async
       firestoreWrites.push(body);
       return new Response("{}", { status: 200 });
     }
+    if (target.includes(":runQuery")) return Response.json([]);
     if (target.includes(":rollback")) return new Response("{}", { status: 200 });
     if (target.includes("oauth2.googleapis.com/token")) {
       throw new Error("Non-emulator token request was not expected.");

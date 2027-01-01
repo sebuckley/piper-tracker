@@ -105,4 +105,11 @@ export class ServiceFirestore {
       throw error;
     }
   }
+
+  async query(structuredQuery) {
+    return this.request(`${this.url}:runQuery`, {
+      method: "POST",
+      body: JSON.stringify({ structuredQuery })
+    });
+  }
 }
