@@ -1,6 +1,6 @@
 import useProfileImage from "../hooks/useProfileImage";
 
-export default function ClubLogo({ reference = "", name = "Club", size = 54 }) {
+export default function ClubLogo({ reference = "", icon = "", name = "Club", size = 54 }) {
   const imageUrl = useProfileImage(reference);
   return (
     <div
@@ -19,7 +19,9 @@ export default function ClubLogo({ reference = "", name = "Club", size = 54 }) {
         overflow: "hidden",
       }}
     >
-      {imageUrl ? (
+      {icon ? (
+        <span>{icon}</span>
+      ) : imageUrl ? (
         <img
           src={imageUrl}
           alt={`${name} logo`}

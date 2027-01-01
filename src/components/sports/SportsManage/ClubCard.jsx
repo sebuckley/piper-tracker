@@ -641,7 +641,7 @@ export default function ClubCard({
               flex: "1 1 220px",
             }}
           >
-            <ClubLogo reference={club.logo} name={club.name} />
+            <ClubLogo reference={club.logo} icon={club.icon} name={club.name} />
 
             <div style={{ minWidth: 0 }}>
               <h4

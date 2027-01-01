@@ -610,6 +610,7 @@ deleteTemplate: async (id) => {
       id: clubData.id || nanoid(),
       name: clubData.name || "",
       logo: clubData.logo || null,
+      icon: clubData.icon || (clubData.logo ? "" : "🏟️"),
       sport: clubData.sport || "",
       address: clubData.address || "",
       email: clubData.email || "",
@@ -632,12 +633,14 @@ deleteTemplate: async (id) => {
     // Clubs picked from the global list are already approved
     if (options.fromGlobal) return;
 
-    // Submit for approval
+    // Submit for approval without family-only presentation fields.
+    const approvalClub = { ...newClub };
+    delete approvalClub.icon;
     workerFetch(`${API_BASE}/api/submit/club`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        club: newClub,
+        club: approvalClub,
         sportId,
         submittedBy: get().user?.email ?? "unknown",
         submittedAt: Date.now(),
@@ -664,6 +667,9 @@ deleteTemplate: async (id) => {
 updateClub(sportId, clubId, updates) {
   const childId = get().activeChild;
   if (!childId) return;
+  const previousSport = get().sportsClasses.find(s => s.id === sportId);
+  const previousClub = previousSport?.clubs.find(club => club.id === clubId);
+  if (!previousClub) return;
 
   // 1️⃣ Update locally
   set(state => ({
@@ -683,23 +689,29 @@ updateClub(sportId, clubId, updates) {
 
   get()._persist();
 
-  // 2️⃣ Submit update for approval
-  const sport = get().sportsClasses.find(s => s.id === sportId);
-  const club = sport?.clubs.find(c => c.id === clubId);
+  // 2️⃣ Submit update for approval without family-only presentation fields.
+  const approvalUpdates = { ...updates };
+  delete approvalUpdates.icon;
+  delete approvalUpdates.id;
+  for (const key of Object.keys(approvalUpdates)) {
+    if (JSON.stringify(approvalUpdates[key]) === JSON.stringify(previousClub?.[key])) {
+      delete approvalUpdates[key];
+    }
+  }
 
-  console.log(club.name);
-
-  workerFetch(`${API_BASE}/api/submit/club-update`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      clubName: club.name,   // you may need to add this
-      updates,
-      submittedBy: get().user?.email ?? "unknown",
-      submittedAt: Date.now(),
-      submittedDeviceId: get().deviceId ?? null
-    })
-  }).catch(err => console.error("Club update submit failed:", err));
+  if (Object.keys(approvalUpdates).length > 0) {
+    workerFetch(`${API_BASE}/api/submit/club-update`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clubName: previousClub.name,
+        updates: approvalUpdates,
+        submittedBy: get().user?.email ?? "unknown",
+        submittedAt: Date.now(),
+        submittedDeviceId: get().deviceId ?? null
+      })
+    }).catch(err => console.error("Club update submit failed:", err));
+  }
 },
 
 

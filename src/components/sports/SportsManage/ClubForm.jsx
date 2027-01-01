@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { useAppStore } from "../../../store/useAppStore";
 import ProfileImagePicker from "../../ProfileImagePicker";
+import EmojiPicker from "../../reusable/EmojiPicker";
 import { uploadProfileImage } from "../../../utils/profileImageApi";
+
+const CLUB_ICONS = [
+  "🏟️", "🏅", "🏆", "⚽", "🏀", "🏈", "⚾", "🎾", "🏐", "🏉",
+  "🏒", "🏑", "🏏", "🥊", "🥋", "🤸", "🏊", "🏃", "🚴", "⛳",
+  "🎯", "🎳", "🥌", "🎿", "🛹", "🏄", "🤿", "⛸️", "🎭", "🎵",
+  "🩰", "🎨", "🧗", "🛼", "🤺", "🧘", "🎤", "📚", "🧩", "⭐",
+].map(emoji => ({ emoji }));
 
 export default function ClubForm({ sport, editingClub, close, initialName = "" }) {
   const { addClub, updateClub } = useAppStore();
@@ -23,6 +31,9 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
 
   /* ⭐ Logo */
   const [logo, setLogo] = useState(editingClub?.logo || null);
+  const [icon, setIcon] = useState(
+    editingClub?.icon || (editingClub?.logo ? "" : sport.icon || "🏟️")
+  );
   const [logoId] = useState(() => crypto.randomUUID());
 
   /* ⭐ Address fields */
@@ -100,6 +111,7 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
       id: editingClub?.id,
       name: clubName.trim(),
       logo: logo || null,
+      icon,
       sport: sport.name,
       address: {
         line1: line1.trim(),
@@ -148,7 +160,7 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
       <div className="mb-3">
         <ProfileImagePicker
           imageUrl={logo || ""}
-          initials="🏟️"
+          initials={icon}
           label="club"
           size={120}
           shape="square"
@@ -156,9 +168,27 @@ export default function ClubForm({ sport, editingClub, close, initialName = "" }
           onUpload={async (file) => {
             const logoUrl = await uploadProfileImage("club", logoId, file);
             setLogo(logoUrl);
+            setIcon("");
           }}
           onRemove={() => setLogo(null)}
         />
+      </div>
+
+      <div className="mb-3">
+        <div
+          className="small fw-semibold mb-1"
+          style={{ color: "#1f2a44" }}
+        >
+          Local Club Icon
+        </div>
+        <EmojiPicker
+          value={icon}
+          onChange={emoji => setIcon(emoji)}
+          suggestions={CLUB_ICONS}
+        />
+        <div className="small text-muted">
+          This icon changes your family’s club card only. It is not submitted as a global club image or icon.
+        </div>
       </div>
 
       {/* ⭐ Email */}
