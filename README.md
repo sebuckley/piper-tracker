@@ -6,6 +6,22 @@ Use `btn app-btn-secondary` for secondary actions and add `btn-sm` for compact
 controls. Toggle buttons can use `aria-pressed` to show the selected state.
 The shared style is defined in `src/styles/buttons.css`.
 
+## Feedback and screenshots
+
+Authenticated application pages include a global feedback button. The Worker
+derives the user and family from the Firebase token, stores searchable feedback
+metadata in Firestore, and keeps optional screenshots in the private
+`piper-tracker-feedback` R2 bucket. Screenshot retrieval is authenticated and
+Super Admin-only; object keys are not exposed as public URLs.
+
+Create or verify the private R2 bucket named in `wrangler.toml` before deploying
+the Worker binding `FEEDBACK_SCREENSHOTS`. Standard R2 currently includes 10
+GB-month and one million Class A / ten million Class B operations in its monthly
+free tier, which is comfortably above the intended controlled-beta volume for
+3 MB screenshots. Review current [R2 pricing](https://developers.cloudflare.com/r2/pricing/)
+before expanding retention or enabling a larger public beta. Do not configure
+public bucket access or bucket CORS for this feature.
+
 ## Sport calendar appearance
 
 Calendar sport events use the icon and primary colour from their matching

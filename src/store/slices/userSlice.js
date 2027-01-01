@@ -19,7 +19,8 @@ userProfile: {
   avatarUrl: "",
   createdAt: null,
   currency: DEFAULT_CURRENCY,
-  religion: null
+  religion: null,
+  betaTester: false
 },
 
   userRole: null,             // owner | editor | viewer
@@ -40,6 +41,7 @@ _normalizeProfile(profile) {
     avatarUrl: profile.avatarUrl ?? "",
     createdAt: profile.createdAt ?? null,
     currency: profile.currency || DEFAULT_CURRENCY,
+    betaTester: profile.betaTester === true,
     selectedDateCategories: profile.selectedDateCategories || [DATE_CATEGORIES.PUBLIC_HOLIDAY, DATE_CATEGORIES.FAMILY]
   };
 },
@@ -72,6 +74,7 @@ _normalizeProfile(profile) {
     avatarUrl: data.avatarUrl || "",
     createdAt: data.createdAt || null,
     currency: data.currency || DEFAULT_CURRENCY,
+    betaTester: data.betaTester === true,
     selectedDateCategories: data.selectedDateCategories || [DATE_CATEGORIES.PUBLIC_HOLIDAY, DATE_CATEGORIES.FAMILY]
   };
 
@@ -97,9 +100,11 @@ _normalizeProfile(profile) {
       ...get().userProfile,
       ...updates
     });
+    const profileUpdates = { ...updated };
+    delete profileUpdates.betaTester;
 
     const userRef = doc(db, "users", uid);
-    await updateDoc(userRef, updated);
+    await updateDoc(userRef, profileUpdates);
 
     set({ userProfile: updated });
   },

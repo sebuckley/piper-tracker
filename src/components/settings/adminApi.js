@@ -1,12 +1,12 @@
 import { workerFetch } from "../../utils/workerFetch";
 import { DEV_API_BASE, PRODUCTION_API_BASE } from "../../config/api";
 
-export function getAdminEnvironment(search) {
+export function getAdminEnvironment(search, isDevelopment = import.meta.env.DEV) {
   const value = new URLSearchParams(search).get("environment");
-  if (value !== null && value !== "development" && value !== "production") {
+  if (isDevelopment && value !== null && value !== "development" && value !== "production") {
     return { environment: "", apiBase: "", query: "", invalid: true };
   }
-  const environment = value || "development";
+  const environment = isDevelopment ? value || "development" : "production";
   return {
     environment,
     apiBase: environment === "production" ? PRODUCTION_API_BASE : DEV_API_BASE,
@@ -15,7 +15,19 @@ export function getAdminEnvironment(search) {
 }
 
 export async function adminRequest(apiBase, path, options) {
-  const response = await workerFetch(`${apiBase}${path}`, options);
+  let response;
+  try {
+    response = await workerFetch(`${apiBase}${path}`, options);
+  } catch (error) {
+    if (apiBase === DEV_API_BASE &&
+        (error instanceof TypeError || /fetch|network/i.test(error?.message || ""))) {
+      throw new Error(
+        `Cannot reach the local Worker at ${DEV_API_BASE}. Start it with npm run worker:dev:emulators, then retry.`,
+        { cause: error }
+      );
+    }
+    throw error;
+  }
   if (!response.ok) {
     throw new Error(`${options?.method || "GET"} ${path} failed (HTTP ${response.status}).`);
   }

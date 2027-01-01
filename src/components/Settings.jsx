@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
+import { requestFeedback } from "../utils/feedback";
+import { isSuperAdminUser } from "../utils/adminAccess";
 
 /* =========================================================
    DESIGN
@@ -87,11 +89,16 @@ const moneySettings = [
    SETTINGS CARD
 ========================================================= */
 
-function SettingsCard({ title, description, icon, to }) {
+function SettingsCard({ title, description, icon, to, action }) {
+  const Tag = action ? "button" : Link;
+  const props = action
+    ? { type: "button", onClick: action }
+    : { to };
   return (
-    <Link
-      to={to}
+    <Tag
+      {...props}
       className="settings-nav-card"
+      aria-label={action ? `Open ${title}` : undefined}
       style={{
         display: "flex",
         alignItems: "center",
@@ -168,7 +175,7 @@ function SettingsCard({ title, description, icon, to }) {
       >
         ›
       </span>
-    </Link>
+    </Tag>
   );
 }
 
@@ -210,7 +217,7 @@ function SettingsSection({
       <div className="row g-3">
         {items.map((item) => (
           <div
-            key={item.to}
+            key={item.to || item.title}
             className="col-12 col-md-6"
           >
             <SettingsCard {...item} />
@@ -231,11 +238,7 @@ export default function Settings() {
     (s) => s.adminProfile
   );
 
-  const isSuperAdmin = Boolean(
-    user &&
-      adminProfile?.uid === user.uid &&
-      adminProfile.isSuperAdmin
-  );
+  const isSuperAdmin = isSuperAdminUser(user, adminProfile);
 
   return (
     <SettingsView isSuperAdmin={isSuperAdmin} />
@@ -250,20 +253,22 @@ export function SettingsView({ isSuperAdmin }) {
   const administrationSettings = [];
 
   if (isSuperAdmin) {
-    administrationSettings.push({
-      title: "Tester Invitations",
-      description:
-        "Generate private, single-use invitation keys for testers.",
-      icon: "✉️",
-      to: "/settings/tester-invitations",
-    });
+    administrationSettings.push(
+      {
+        title: "Tester Invitations",
+        description:
+          "Generate private, single-use invitation keys for testers.",
+        icon: "✉️",
+        to: "/settings/tester-invitations",
+      }
+    );
   }
 
-  if (import.meta.env.DEV) {
+  if (isSuperAdmin) {
     administrationSettings.push({
       title: "Admin",
       description:
-        "Access development and application administration tools.",
+        "Review approvals, feedback and application submissions.",
       icon: "⚙️",
       to: "/settings/admin",
     });
@@ -358,6 +363,17 @@ export function SettingsView({ isSuperAdmin }) {
         title="👨‍👩‍👧 Account & Family"
         description="Manage profiles, family access and connected devices."
         items={accountSettings}
+      />
+
+      <SettingsSection
+        title="💬 Help & Feedback"
+        description="Share a problem, idea or suggestion with the Piper Tracker team."
+        items={[{
+          title: "Send Feedback",
+          description: "Open the feedback form without leaving this page.",
+          icon: "💬",
+          action: requestFeedback,
+        }]}
       />
 
       {/* PERSONALISATION */}

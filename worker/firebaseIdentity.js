@@ -88,9 +88,11 @@ export async function authenticateFirebase(request, env, fetcher = fetch, identi
   const fields = await firestoreDocument(projectId, "users", user.localId, token, fetcher, firestorePort);
   return {
     uid: user.localId,
+    ...(typeof user.email === "string" && user.email ? { email: user.email } : {}),
     familyId: fields.familyGroupId?.stringValue,
     role: fields.role?.stringValue,
     admin: fields.Admin?.stringValue,
+    ...(fields.betaTester?.booleanValue === true ? { betaTester: true } : {}),
     token,
     firestorePort
   };

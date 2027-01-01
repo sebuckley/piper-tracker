@@ -5,7 +5,7 @@ import InvitationGenerator from "./InvitationGenerator";
 const pendingPaths = [
   "/api/pending/sports", "/api/pending/skills", "/api/pending/routines",
   "/api/pending/clubs", "/api/pending/club-updates", "/api/pending/categories",
-  "/api/pending/rewards"
+  "/api/pending/rewards", "/api/feedback"
 ];
 
 export default function AdminPanel() {
@@ -13,8 +13,9 @@ export default function AdminPanel() {
   const { environment, apiBase, query, data, error, retry } = useAdminApprovals(pendingPaths);
   const counts = data ? {
     sports: data[0].length, skills: data[1].length, routines: data[2].length,
-    clubs: data[3].length + data[4].length, categories: data[5].length, rewards: data[6].length
-  } : { sports: "—", skills: "—", routines: "—", clubs: "—", categories: "—", rewards: "—" };
+    clubs: data[3].length + data[4].length, categories: data[5].length, rewards: data[6].length,
+    feedback: data[7].filter(item => item.status === "new").length
+  } : { sports: "—", skills: "—", routines: "—", clubs: "—", categories: "—", rewards: "—", feedback: "—" };
 
   return (
     <div className="container mt-4">
@@ -45,7 +46,7 @@ export default function AdminPanel() {
         Admin Panel
       </h2>
 
-      <div className={`alert ${environment === "production" ? "alert-warning" : "alert-info"} text-start`}>
+      {import.meta.env.DEV && <div className={`alert ${environment === "production" ? "alert-warning" : "alert-info"} text-start`}>
         <label htmlFor="admin-environment" className="form-label fw-bold">Approval environment</label>
         <select
           id="admin-environment"
@@ -62,7 +63,12 @@ export default function AdminPanel() {
           {environment === "production" ? " Changes affect live production data." : " The local development Worker must be running on this device."}
           {" "}Developer tools and template editing still use the app's normal API.
         </div>
-      </div>
+      </div>}
+      {!import.meta.env.DEV && (
+        <div className="alert alert-warning text-start">
+          Administration actions use the production Worker and affect live data.
+        </div>
+      )}
       {error && <div className="alert alert-danger" role="alert">{error} <button type="button" className="btn btn-sm btn-outline-danger" onClick={retry}>Retry</button></div>}
       {!data && !error && <div role="status" className="mb-3">Loading approval counts…</div>}
 
@@ -143,8 +149,7 @@ export default function AdminPanel() {
 
       <InvitationGenerator />
 
-      {/* ⭐ Developer Tools */}
-      <div className="p-3 mb-3"
+      {import.meta.env.DEV && <div className="p-3 mb-3"
         style={{
           borderRadius: "16px",
           border: "1px solid #e6e6e6",
@@ -169,6 +174,26 @@ export default function AdminPanel() {
             }}
           >
             Open Dev Tools
+          </Link>
+        </div>
+      </div>}
+
+      <div className="p-3 mb-3"
+        style={{ borderRadius: "16px", border: "1px solid #e6e6e6", backgroundColor: "#ffffff" }}
+      >
+        <div className="d-flex justify-content-between align-items-center gap-3">
+          <div>
+            <strong style={{ color: "#b300ff", fontSize: "16px" }}>💬 Feedback</strong>
+            <div className="small text-muted mt-1">
+              {counts.feedback} new submission{counts.feedback === 1 ? "" : "s"}
+            </div>
+          </div>
+          <Link
+            to={`/settings/admin/feedback${query}`}
+            className="btn btn-sm"
+            style={{ backgroundColor: "#b300ff", color: "white", fontWeight: 600, borderRadius: "10px" }}
+          >
+            Manage Feedback
           </Link>
         </div>
       </div>
@@ -278,8 +303,7 @@ export default function AdminPanel() {
         </div>
       </div>
 
-      {/* ⭐ Global Templates */}
-      <div className="p-3 mb-3"
+      {import.meta.env.DEV && <div className="p-3 mb-3"
         style={{
           borderRadius: "16px",
           border: "1px solid #e6e6e6",
@@ -306,7 +330,7 @@ export default function AdminPanel() {
             Open templates list
           </Link>
         </div>
-      </div>
+      </div>}
 
     </div>
   );

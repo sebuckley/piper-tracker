@@ -79,6 +79,7 @@ test("profile and family authorization cannot be elevated or reassigned", async 
   await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { Admin: "Super_admin" }));
   await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { role: "owner" }));
   await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { familyGroupId: "b" }));
+  await assertFails(updateDoc(doc(viewer, "users", "viewer-a"), { betaTester: true }));
   await assertFails(updateDoc(doc(owner, "familyGroups", "a"), { encryptionKey: "replacement" }));
   await assertFails(updateDoc(doc(owner, "familyGroups", "a"), { members: [{ uid: "owner-b", role: "owner" }] }));
   await assertFails(setDoc(doc(viewer, "familyGroups", "a", "children", "new"), { firstName: "X" }));
@@ -94,6 +95,10 @@ test("profile and family authorization cannot be elevated or reassigned", async 
   await assertFails(setDoc(doc(owner, "familyInvitations", "new"), { familyId: "a" }));
   await assertFails(updateDoc(familyInvite, { status: "completed" }));
   await assertFails(deleteDoc(familyInvite));
+  const feedback = doc(owner, "feedback", "feedback-item");
+  await assertFails(getDoc(feedback));
+  await assertFails(getDocs(collection(owner, "feedback")));
+  await assertFails(setDoc(feedback, { status: "new" }));
 });
 
 test("calendar records are readable by family members and writable only by family editors", async () => {

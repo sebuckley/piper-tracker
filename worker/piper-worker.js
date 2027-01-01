@@ -5,6 +5,7 @@ import { authenticateFirebase, readTrackerOwner, AuthorizationError } from "./fi
 import { registrationService } from "./registrationService";
 import { trackerD1 } from "./trackerD1";
 import { familyService } from "./familyService";
+import { feedbackService } from "./feedbackService";
 
 // Adds any code-defined rewards missing from GLOBAL_REWARDS (existing entries win)
 async function seedRewards(env) {
@@ -208,6 +209,16 @@ export default {
     }
     if (method === "POST" && path === "/api/registration/tracker-reservations") {
       return registrationResponse(await registrationService(request, env, "reserve", principal));
+    }
+    if (path === "/api/feedback" || path.startsWith("/api/feedback/")) {
+      const response = await feedbackService(request, env, principal, path);
+      const headers = new Headers(response.headers);
+      for (const [name, value] of Object.entries(cors())) headers.set(name, value);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
     }
 
     // ---------------------------------------------------------

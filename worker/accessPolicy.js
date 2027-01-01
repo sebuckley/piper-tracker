@@ -17,11 +17,19 @@ const template = /^\/api\/templates\/[^/]+$/;
 const user = new RegExp(`^/api/user/(${identifier})$`);
 const state = new RegExp(`^/api/state/(${identifier})$`);
 const migration = new RegExp(`^/api/state/(${identifier})/migrate$`);
+const feedbackItem = /^\/api\/feedback\/([A-Za-z0-9_-]+)$/;
+const feedbackScreenshot = /^\/api\/feedback\/([A-Za-z0-9_-]+)\/screenshot$/;
+const feedbackTester = /^\/api\/feedback\/([A-Za-z0-9_-]+)\/tester$/;
 
 export function routePolicy(method, path) {
   if (method === "POST" && path === "/api/registration/invitations") return { access: "admin" };
   if (method === "POST" && path === "/api/registration/tracker-reservations") return { access: "editor" };
   if (method === "GET" && reads.has(path)) return { access: "member" };
+  if (method === "POST" && path === "/api/feedback") return { access: "member" };
+  if ((method === "GET" && path === "/api/feedback") ||
+      (method === "PATCH" && feedbackItem.test(path)) ||
+      (method === "PATCH" && feedbackTester.test(path)) ||
+      (method === "GET" && feedbackScreenshot.test(path))) return { access: "admin" };
   if (method === "POST" && submissions.has(path)) return { access: "editor" };
   if ((method === "POST" && approvals.has(path)) ||
       (method === "DELETE" && template.test(path)) ||

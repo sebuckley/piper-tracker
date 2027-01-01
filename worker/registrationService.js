@@ -121,7 +121,7 @@ async function register(db, env, token, input, fetcher) {
         tx.create(`users/${uid}`, {
           uid, email: user.email, firstName: input.firstName, lastName: input.lastName,
           name: fullName, avatarUrl: "", createdAt: now, currency: "GBP",
-          role: "owner", Admin: "user", familyGroupId: familyId
+          role: "owner", Admin: "user", familyGroupId: familyId, betaTester: true
         }),
         tx.update(invitationPath, { status: "used", usedAt: Date.now(), userId: uid, familyGroupId: familyId })
       ] };

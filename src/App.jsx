@@ -68,6 +68,9 @@ import SavingsGoals from "./components/bank/SavingGoals";
 import Chores from "./components/chores/Chores";
 
 import FooterPublic from "./components/FooterPublic";
+import FeedbackWidget from "./components/feedback/FeedbackWidget";
+import FeedbackAdmin from "./components/feedback/FeedbackAdmin";
+import { isSuperAdminUser } from "./utils/adminAccess";
 
 async function logLoginStep(label, action) {
   const start = Date.now();
@@ -98,6 +101,14 @@ async function logLoginStep(label, action) {
 function EditableRoutes() {
   const isViewer = useAppStore(s => s.isViewer());
   return isViewer ? <Navigate to="/" replace /> : <Outlet />;
+}
+
+function SuperAdminRoutes() {
+  const user = useAppStore(s => s.user);
+  const adminProfile = useAppStore(s => s.adminProfile);
+  return isSuperAdminUser(user, adminProfile)
+    ? <Outlet />
+    : <Navigate to="/settings" replace />;
 }
 
 function LocalRegistration() {
@@ -423,21 +434,23 @@ export default function App() {
             <Route path="/settings/bank" element={<BankAccountSettings />} />
             <Route path="/settings/tester-invitations" element={<TesterInvitations />} />
 
-            {import.meta.env.DEV && (
-              <>
-              <Route path="/settings/admin/" element={<AdminPanel />} />
-              <Route path="/settings/admin/dev" element={<DevSettings />} />
+            <Route element={<SuperAdminRoutes />}>
+              <Route path="/settings/admin" element={<AdminPanel />} />
+              <Route path="/settings/admin/feedback" element={<FeedbackAdmin />} />
               <Route path="/settings/admin/approve-sports" element={<AdminApproveSports />} />
               <Route path="/settings/admin/approveskills" element={<AdminApproveSkills />} />
               <Route path="/settings/admin/approveroutines" element={<AdminApproveRoutines />} />
               <Route path="/settings/admin/approvecategories" element={<AdminApproveCategories />} />
               <Route path="/settings/admin/approverewards" element={<AdminApproveRewards />} />
               <Route path="/settings/admin/approveclubs" element={<AdminApproveClubs />} />
-              <Route path="/settings/admin/templates" element={<AdminTemplatesList />} />
-              <Route path="/settings/admin/template/:templateId" element={<AdminTemplateEditor />} />
-
+              {import.meta.env.DEV && (
+              <>
+                <Route path="/settings/admin/dev" element={<DevSettings />} />
+                <Route path="/settings/admin/templates" element={<AdminTemplatesList />} />
+                <Route path="/settings/admin/template/:templateId" element={<AdminTemplateEditor />} />
               </>
-            )}
+              )}
+            </Route>
 
             <Route path="/profile" element={<Profile />} />
 
@@ -466,6 +479,7 @@ export default function App() {
         </div>
       </div>
       <FooterPublic />
+      <FeedbackWidget />
     </HashRouter>
   );
 }

@@ -52,6 +52,10 @@ namespace_id = "717530662"
   limit = 10
   period = 60
 
+[[r2_buckets]]
+binding = "FEEDBACK_SCREENSHOTS"
+bucket_name = "piper-tracker-feedback"
+
 # Development KV (env.dev)
 [env.dev]
 [[env.dev.kv_namespaces]]

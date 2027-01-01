@@ -9,6 +9,6 @@ export async function writeNewFamily(transaction, { userRef, groupRef, user, fir
   transaction.set(userRef, {
     uid: user.uid, email: user.email, firstName, lastName, name: fullName,
     avatarUrl: "", createdAt, currency: DEFAULT_CURRENCY,
-    role: "owner", Admin: "user", familyGroupId: groupRef.id
+    role: "owner", Admin: "user", familyGroupId: groupRef.id, betaTester: true
   });
 }

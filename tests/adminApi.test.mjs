@@ -12,9 +12,12 @@ test("admin environment selection and request failures", async () => {
     auth.currentUser = { uid: "user", getIdToken: async () => "test-token" };
     const development = getAdminEnvironment("");
     const production = getAdminEnvironment("?environment=production");
+    const productionBuild = getAdminEnvironment("?environment=development", false);
     assert.equal(development.apiBase, "http://127.0.0.1:8787");
     assert.equal(production.apiBase, "https://piper-tracker-backend.sebuckley.workers.dev");
     assert.equal(production.query, "?environment=production");
+    assert.equal(productionBuild.apiBase, "https://piper-tracker-backend.sebuckley.workers.dev");
+    assert.equal(productionBuild.environment, "production");
     assert.equal(getAdminEnvironment("?environment=typo").invalid, true);
 
     const calls = [];
@@ -32,6 +35,11 @@ test("admin environment selection and request failures", async () => {
     await assert.rejects(adminRequest(production.apiBase, "/api/approve/skill", { method: "POST" }), /HTTP 500/);
     globalThis.fetch = async () => new Response("{}", { status: 200 });
     await assert.rejects(getAdminList(production.apiBase, "/api/pending/skills"), /invalid list/);
+    globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+    await assert.rejects(
+      getAdminList(development.apiBase, "/api/pending/skills"),
+      /Start it with npm run worker:dev:emulators/
+    );
 
     const React = (await import("react")).default;
     const { renderToStaticMarkup } = await import("react-dom/server");

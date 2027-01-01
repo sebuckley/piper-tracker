@@ -7,6 +7,16 @@ const viewer = { ...owner, uid: "u2", role: "viewer" };
 const superAdmin = { ...owner, admin: "Super_admin" };
 
 test("global operations distinguish members, editors and super admins", () => {
+  assert.equal(permits(routePolicy("POST", "/api/feedback"), viewer), true);
+  assert.equal(permits(routePolicy("GET", "/api/feedback"), viewer), false);
+  assert.equal(permits(routePolicy("GET", "/api/feedback"), superAdmin), true);
+  assert.equal(permits(routePolicy("PATCH", "/api/feedback/item-1"), owner), false);
+  assert.equal(permits(routePolicy("PATCH", "/api/feedback/item-1"), superAdmin), true);
+  assert.equal(permits(routePolicy("GET", "/api/feedback/item-1/screenshot"), owner), false);
+  assert.equal(permits(routePolicy("GET", "/api/feedback/item-1/screenshot"), superAdmin), true);
+  assert.equal(permits(routePolicy("PATCH", "/api/feedback/item-1/tester"), owner), false);
+  assert.equal(permits(routePolicy("PATCH", "/api/feedback/item-1/tester"), superAdmin), true);
+
   for (const path of ["/api/templates", "/api/rewards", "/api/clubs"]) {
     assert.equal(permits(routePolicy("GET", path), viewer), true);
   }
