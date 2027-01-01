@@ -40,6 +40,15 @@ test("Worker client sends tokens only to approved Worker origins and detects acc
     await assert.rejects(publicWorkerFetch("https://example.test/api/registration/register"), /unrecognized/);
     await assert.rejects(publicWorkerFetch("http://127.0.0.1:8787/api/templates"), /Unrecognized/);
     assert.equal(calls, 2);
+
+    auth.currentUser = { uid: "u", getIdToken: async () => "example-token" };
+    globalThis.fetch = async (_url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+    });
+    await assert.rejects(
+      workerFetch("http://127.0.0.1:8787/api/templates", { timeoutMs: 10 }),
+      error => error.name === "TimeoutError"
+    );
   } finally {
     globalThis.fetch = previousFetch;
     await server.close();

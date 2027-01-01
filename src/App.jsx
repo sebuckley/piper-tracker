@@ -100,6 +100,17 @@ async function logLoginStep(label, action) {
   }
 }
 
+function withTimeout(label, action, timeoutMs = 25000) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timed out. Check your connection and retry.`));
+    }, timeoutMs);
+  });
+  return Promise.race([Promise.resolve().then(action), timeout])
+    .finally(() => clearTimeout(timer));
+}
+
 function EditableRoutes() {
   const isViewer = useAppStore(s => s.isViewer());
   return isViewer ? <Navigate to="/" replace /> : <Outlet />;
@@ -226,28 +237,34 @@ export default function App() {
       setInitialization({ user, error: null, ready: false });
       let step = "account data";
       try {
-        await logLoginStep("Load user identity", () => loadUserIdentity(uid));
+        step = "identity";
+        await logLoginStep("Load user identity", () => withTimeout("Loading your identity", () => loadUserIdentity(uid)));
         if (!useAppStore.getState().userProfile?.uid) {
           throw new Error("User profile was not found.");
         }
-        await logLoginStep("Load family group", () => loadFamilyGroup(uid));
+        step = "family";
+        await logLoginStep("Load family group", () => withTimeout("Loading your family", () => loadFamilyGroup(uid)));
         if (!useAppStore.getState().familyGroupId) {
           throw new Error("No family group is available.");
         }
-        await logLoginStep("Load children", () => loadChildrenFromFamilyGroup());
-        await logLoginStep("Load devices", () => loadDevicesFromFamilyGroup());
-        await logLoginStep("Refresh device record", () => refreshDeviceRecord(uid));
+        step = "family data";
+        await Promise.all([
+          logLoginStep("Load children", () => withTimeout("Loading children", () => loadChildrenFromFamilyGroup())),
+          logLoginStep("Load devices", () => withTimeout("Loading devices", () => loadDevicesFromFamilyGroup())),
+          logLoginStep("Load sport templates", () => withTimeout("Loading sport templates", () => loadDefaultSports()))
+        ]);
+        await logLoginStep("Refresh device record", () => withTimeout("Updating this device", () => refreshDeviceRecord(uid)));
         const selectedChild = await logLoginStep("Select active child", () => loadActiveChildOnLogin());
-        step = "sport templates";
-        await logLoginStep("Load sport templates", () => loadDefaultSports());
         if (!cancelled) setInitialization({ user, error: null, ready: true, onboarding: !selectedChild });
-      } catch {
+      } catch (error) {
         console.error("[Login] Account initialization stopped; see the failed step above");
         if (!cancelled) setInitialization({
           user,
-          error: step === "sport templates"
-            ? "Could not load sport templates. Check that the tracker API is running, then retry."
-            : "Could not load your account data. Check your connection and retry.",
+          error: error?.message || (
+            step === "family data"
+              ? "Could not load your family data. Check your connection and retry."
+              : "Could not load your account data. Check your connection and retry."
+          ),
           ready: false
         });
       }
@@ -259,12 +276,18 @@ export default function App() {
   // Reload KV when active child changes
   useEffect(() => {
     if (!activeChild || !user || initialization.user !== user || !initialization.ready || initialization.onboarding) return;
-    logLoginStep("Load tracker state after child selection", () => loadFromKV(activeChild))
+    logLoginStep("Load tracker state after child selection", () =>
+      withTimeout("Loading the selected child's tracker", () => loadFromKV(activeChild), 35000)
+    )
       .then(loaded => {
         if (loaded === false) console.error("[Login] Selected child's tracker state was not loaded; see KV diagnostics above");
       })
       .catch(() => {
         console.error("[Login] Selected child's tracker state failed to load; see the failed step above");
+        useAppStore.setState({
+          loadingData: false,
+          trackerLoadError: "Loading the selected child's tracker took too long. Check your connection, then retry."
+        });
       });
   }, [activeChild, user, initialization, loadFromKV]);
 

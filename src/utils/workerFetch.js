@@ -1,6 +1,20 @@
 import { auth, useFirebaseEmulators } from "../hooks/firebaseConfig";
 import { DEV_API_BASE, PRODUCTION_API_BASE } from "../config/api";
 
+const REQUEST_TIMEOUT_MS = 25000;
+
+function withTimeoutSignal(options, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(new DOMException("Request timed out", "TimeoutError")), timeoutMs);
+  const cleanup = () => clearTimeout(timeout);
+
+  if (options.signal) {
+    options.signal.addEventListener("abort", () => controller.abort(options.signal.reason), { once: true });
+  }
+
+  return { signal: controller.signal, cleanup };
+}
+
 function approvedWorkerTarget(url) {
   const target = new URL(url, globalThis.location?.origin || DEV_API_BASE);
   const allowedOrigins = [new URL(DEV_API_BASE).origin, new URL(PRODUCTION_API_BASE).origin];
@@ -22,7 +36,14 @@ export async function workerFetch(url, options = {}, expectedUser) {
   if (auth.currentUser !== user) throw new Error("The signed-in user changed. Please retry.");
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(target.href, { ...options, headers, redirect: "error" });
+  const { timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
+  const { signal, cleanup } = withTimeoutSignal(fetchOptions, timeoutMs);
+  let response;
+  try {
+    response = await fetch(target.href, { ...fetchOptions, headers, redirect: "error", signal });
+  } finally {
+    cleanup();
+  }
   if (!response.ok) console.error(`[Worker] Request failed (HTTP ${response.status}).`);
   return response;
 }
@@ -34,5 +55,11 @@ export async function publicWorkerFetch(url, options = {}) {
   }
   const headers = new Headers(options.headers);
   headers.delete("Authorization");
-  return fetch(target.href, { ...options, headers, credentials: "omit", redirect: "error" });
+  const { timeoutMs = REQUEST_TIMEOUT_MS, ...fetchOptions } = options;
+  const { signal, cleanup } = withTimeoutSignal(fetchOptions, timeoutMs);
+  try {
+    return await fetch(target.href, { ...fetchOptions, headers, credentials: "omit", redirect: "error", signal });
+  } finally {
+    cleanup();
+  }
 }

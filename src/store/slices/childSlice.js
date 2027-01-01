@@ -32,7 +32,9 @@ export const createChildrenSlice = (set, get) => ({
   // LOAD ACTIVE CHILD ON LOGIN
   // ---------------------------------------------------------
   loadActiveChildOnLogin: async () => {
-    const children = await get().loadChildrenFromFamilyGroup();
+    const children = get().children.length
+      ? get().children
+      : await get().loadChildrenFromFamilyGroup();
     const current = get().activeChild;
 
     const selected = children.some(child => child.id === current) ? current : children[0]?.id || null;
