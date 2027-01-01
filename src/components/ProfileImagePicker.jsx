@@ -13,24 +13,43 @@ export default function ProfileImagePicker({
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingFile, setPendingFile] = useState(null);
+  const [cropUrl, setCropUrl] = useState("");
+  const [zoom, setZoom] = useState(1);
+  const [x, setX] = useState(50);
+  const [y, setY] = useState(50);
 
   useEffect(() => () => {
     if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview);
   }, [preview]);
+  useEffect(() => () => {
+    if (cropUrl?.startsWith("blob:")) URL.revokeObjectURL(cropUrl);
+  }, [cropUrl]);
 
-  const choose = async (file) => {
+  const choose = (file) => {
     setError("");
     const validation = validateProfileImage(file);
     if (validation) {
       setError(validation);
       return;
     }
+    setPendingFile(file);
+    setCropUrl(URL.createObjectURL(file));
+    setZoom(1);
+    setX(50);
+    setY(50);
+  };
+
+  const saveCrop = async () => {
+    if (!pendingFile) return;
     setBusy(true);
     try {
-      const resized = await resizeProfileImage(file);
+      const resized = await resizeProfileImage(pendingFile, { x, y, zoom });
       const nextPreview = URL.createObjectURL(resized);
       setPreview(nextPreview);
       await onUpload(resized);
+      setPendingFile(null);
+      setCropUrl("");
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Could not save the image.");
     } finally {
@@ -107,8 +126,101 @@ export default function ProfileImagePicker({
       </div>
       {error && <div className="text-danger small mt-2" role="alert">{error}</div>}
       <div className="small text-muted mt-2">
-        Large photos are automatically cropped to a square and compressed before upload.
+        Large photos are automatically resized and compressed after you choose the crop.
       </div>
+      {pendingFile && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Crop ${label} image`}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 12000,
+            background: "rgba(15,23,42,0.72)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div style={{ width: "100%", maxWidth: 520, background: "#fff", borderRadius: 18, padding: 20 }}>
+            <h3 className="h5 mb-3">Choose the crop</h3>
+            <div
+              style={{
+                width: "100%",
+                aspectRatio: "1 / 1",
+                maxHeight: 420,
+                margin: "0 auto 18px",
+                overflow: "hidden",
+                borderRadius: "50%",
+                border: "3px solid #b300ff",
+                background: "#111827",
+              }}
+            >
+              <img
+                src={cropUrl}
+                alt="Crop preview"
+                draggable="false"
+                style={{
+                  width: `${zoom * 100}%`,
+                  height: `${zoom * 100}%`,
+                  objectFit: "cover",
+                  objectPosition: `${x}% ${y}%`,
+                  transform: "translateZ(0)",
+                }}
+              />
+            </div>
+            <label className="form-label small fw-semibold" htmlFor={`${inputId}-zoom`}>Zoom</label>
+            <input
+              id={`${inputId}-zoom`}
+              type="range"
+              min="1"
+              max="3"
+              step="0.05"
+              value={zoom}
+              className="form-range"
+              onChange={(event) => setZoom(Number(event.target.value))}
+            />
+            <label className="form-label small fw-semibold" htmlFor={`${inputId}-x`}>Left / right</label>
+            <input
+              id={`${inputId}-x`}
+              type="range"
+              min="0"
+              max="100"
+              value={x}
+              className="form-range"
+              onChange={(event) => setX(Number(event.target.value))}
+            />
+            <label className="form-label small fw-semibold" htmlFor={`${inputId}-y`}>Up / down</label>
+            <input
+              id={`${inputId}-y`}
+              type="range"
+              min="0"
+              max="100"
+              value={y}
+              className="form-range"
+              onChange={(event) => setY(Number(event.target.value))}
+            />
+            <div className="d-flex justify-content-end gap-2 mt-3">
+              <button
+                type="button"
+                className="btn app-btn-secondary"
+                disabled={busy}
+                onClick={() => {
+                  setPendingFile(null);
+                  setCropUrl("");
+                }}
+              >
+                Cancel
+              </button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={saveCrop}>
+                {busy ? "Saving…" : "Save crop"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

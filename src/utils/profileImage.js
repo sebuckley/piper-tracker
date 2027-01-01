@@ -9,7 +9,7 @@ export function validateProfileImage(file) {
   return "";
 }
 
-export async function resizeProfileImage(file) {
+export async function resizeProfileImage(file, crop = { x: 50, y: 50, zoom: 1 }) {
   const error = validateProfileImage(file);
   if (error) throw new Error(error);
   const bitmap = await createImageBitmap(file);
@@ -19,9 +19,13 @@ export async function resizeProfileImage(file) {
   canvas.height = side;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser cannot prepare profile images.");
-  const sourceSide = Math.min(bitmap.width, bitmap.height);
-  const sourceX = (bitmap.width - sourceSide) / 2;
-  const sourceY = (bitmap.height - sourceSide) / 2;
+  const minSourceSide = Math.min(bitmap.width, bitmap.height);
+  const zoom = Math.max(1, Math.min(3, Number(crop.zoom) || 1));
+  const sourceSide = minSourceSide / zoom;
+  const maxX = bitmap.width - sourceSide;
+  const maxY = bitmap.height - sourceSide;
+  const sourceX = maxX * Math.max(0, Math.min(100, Number(crop.x) || 0)) / 100;
+  const sourceY = maxY * Math.max(0, Math.min(100, Number(crop.y) || 0)) / 100;
   context.drawImage(bitmap, sourceX, sourceY, sourceSide, sourceSide, 0, 0, side, side);
   bitmap.close();
   let blob = await new Promise((resolve) =>
