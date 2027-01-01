@@ -15,6 +15,30 @@ before(async () => {
     await server.ssrLoadModule("/src/components/InstallAppPrompt.jsx"));
 });
 
+test("install instructions detect common device types", async () => {
+  const { detectInstallPlatform } = await import("../src/utils/installPlatform.js");
+  const originalNavigator = globalThis.navigator;
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { userAgent: "iPhone" }
+  });
+  assert.equal(detectInstallPlatform(), "ios");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { userAgent: "Android Chrome" }
+  });
+  assert.equal(detectInstallPlatform(), "android");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { userAgent: "Windows Chrome" }
+  });
+  assert.equal(detectInstallPlatform(), "desktop");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: originalNavigator
+  });
+});
+
 after(async () => {
   await server.close();
 });

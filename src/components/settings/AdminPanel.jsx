@@ -169,31 +169,11 @@ export default function AdminPanel() {
       <div className="p-3 mb-3"
         style={{ borderRadius: "16px", border: "1px solid #e6e6e6", backgroundColor: "#ffffff" }}
       >
-        <div className="d-flex justify-content-between align-items-center gap-3">
+        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3">
           <div>
             <strong style={{ color: "#b300ff", fontSize: "16px" }}>💬 Feedback</strong>
             <div className="small text-muted mt-1">
               {counts.feedback} new submission{counts.feedback === 1 ? "" : "s"}
-            </div>
-
-            <div className="p-3 mb-3"
-              style={{ borderRadius: "16px", border: "1px solid #e6e6e6", backgroundColor: "#ffffff" }}
-            >
-              <div className="d-flex justify-content-between align-items-center gap-3">
-                <div>
-                  <strong style={{ color: "#b300ff", fontSize: "16px" }}>👥 User Activity</strong>
-                  <div className="small text-muted mt-1">
-                    {counts.activeUsers} active in the last 24 hours
-                  </div>
-                </div>
-                <Link
-                  to={`/settings/admin/users${query}`}
-                  className="btn btn-sm"
-                  style={{ backgroundColor: "#b300ff", color: "white", fontWeight: 600, borderRadius: "10px" }}
-                >
-                  View Users
-                </Link>
-              </div>
             </div>
           </div>
           <Link
@@ -202,6 +182,26 @@ export default function AdminPanel() {
             style={{ backgroundColor: "#b300ff", color: "white", fontWeight: 600, borderRadius: "10px" }}
           >
             Manage Feedback
+          </Link>
+        </div>
+      </div>
+
+      <div className="p-3 mb-3"
+        style={{ borderRadius: "16px", border: "1px solid #e6e6e6", backgroundColor: "#ffffff" }}
+      >
+        <div className="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center gap-3">
+          <div>
+            <strong style={{ color: "#b300ff", fontSize: "16px" }}>👥 User Activity</strong>
+            <div className="small text-muted mt-1">
+              {counts.activeUsers} active in the last 24 hours
+            </div>
+          </div>
+          <Link
+            to={`/settings/admin/users${query}`}
+            className="btn btn-sm"
+            style={{ backgroundColor: "#b300ff", color: "white", fontWeight: 600, borderRadius: "10px" }}
+          >
+            View Users
           </Link>
         </div>
       </div>

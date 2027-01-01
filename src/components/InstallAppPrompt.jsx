@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { detectInstallPlatform } from "../utils/installPlatform";
 
 const DISMISS_KEY = "piper-install-dismissed-v1";
 
@@ -10,16 +11,41 @@ function isStandalone() {
   );
 }
 
-function platformInstructions() {
-  if (typeof navigator === "undefined") return "";
-  const agent = navigator.userAgent.toLowerCase();
-  if (/iphone|ipad|ipod/.test(agent)) {
-    return "Tap Share, then Add to Home Screen.";
-  }
-  if (/android/.test(agent)) {
-    return "Open the browser menu, then choose Install app or Add to Home screen.";
-  }
-  return "Use the install icon in the address bar or browser menu.";
+const INSTRUCTIONS = {
+  ios: [
+    "Open this page in Safari.",
+    "Tap the Share button at the bottom of the screen.",
+    "Scroll down and choose Add to Home Screen.",
+    "Check the name, then tap Add.",
+    "Open Piper Tracker from the new home-screen icon."
+  ],
+  android: [
+    "Open this page in Chrome.",
+    "Tap the three-dot menu in the top-right corner.",
+    "Choose Install app or Add to Home screen.",
+    "Confirm Install or Add.",
+    "Open Piper Tracker from the home screen."
+  ],
+  desktop: [
+    "Open Piper Tracker in Chrome or Edge.",
+    "Click the install icon in the address bar, or open the browser menu.",
+    "Choose Install Piper Tracker.",
+    "Confirm the installation.",
+    "Open Piper Tracker from the app shortcut."
+  ]
+};
+
+function PlatformButton({ value, selected, onClick, children }) {
+  return (
+    <button
+      type="button"
+      className={`btn btn-sm ${selected ? "btn-primary" : "app-btn-secondary"}`}
+      aria-pressed={selected}
+      onClick={() => onClick(value)}
+    >
+      {children}
+    </button>
+  );
 }
 
 export default function InstallAppPrompt() {
@@ -29,6 +55,7 @@ export default function InstallAppPrompt() {
   );
   const [installed, setInstalled] = useState(isStandalone);
   const [showInstructions, setShowInstructions] = useState(false);
+  const [platform, setPlatform] = useState(detectInstallPlatform);
 
   useEffect(() => {
     const onPrompt = (event) => {
@@ -94,7 +121,17 @@ export default function InstallAppPrompt() {
       </div>
       {showInstructions && (
         <div className="alert alert-info mt-3 mb-0" role="status">
-          {platformInstructions()}
+          <div className="fw-semibold mb-2">Choose your device</div>
+          <div className="d-flex flex-wrap gap-2 mb-3">
+            <PlatformButton value="ios" selected={platform === "ios"} onClick={setPlatform}>iPhone / iPad</PlatformButton>
+            <PlatformButton value="android" selected={platform === "android"} onClick={setPlatform}>Android</PlatformButton>
+            <PlatformButton value="desktop" selected={platform === "desktop"} onClick={setPlatform}>Computer</PlatformButton>
+          </div>
+          <ol className="mb-0 ps-3">
+            {INSTRUCTIONS[platform].map((instruction) => (
+              <li key={instruction} className="mb-1">{instruction}</li>
+            ))}
+          </ol>
         </div>
       )}
     </section>
