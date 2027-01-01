@@ -11,6 +11,8 @@ test("global operations distinguish members, editors and super admins", () => {
   assert.equal(permits(routePolicy("POST", "/api/activity/heartbeat"), viewer), true);
   assert.equal(permits(routePolicy("GET", "/api/admin/users"), viewer), false);
   assert.equal(permits(routePolicy("GET", "/api/admin/users"), superAdmin), true);
+  assert.equal(permits(routePolicy("PUT", "/api/profile-images/user/u1"), owner), true);
+  assert.equal(permits(routePolicy("GET", "/api/profile-images/child/child-1"), viewer), true);
   assert.equal(permits(routePolicy("GET", "/api/feedback"), viewer), false);
   assert.equal(permits(routePolicy("GET", "/api/feedback"), superAdmin), true);
   assert.equal(permits(routePolicy("PATCH", "/api/feedback/item-1"), owner), false);

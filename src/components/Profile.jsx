@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 
 import { useAppStore } from "../store/useAppStore";
 
-import Avatar from "./Avatar";
+import ProfileImagePicker from "./ProfileImagePicker";
+import { uploadProfileImage, removeProfileImage } from "../utils/profileImageApi";
 
 import {
   DATE_CATEGORIES,
@@ -187,6 +188,16 @@ export default function Profile() {
   const setUserProfile = useAppStore(
     (state) => state.setUserProfile
   );
+
+  const updateProfileAvatar = async (file) => {
+    const avatarUrl = await uploadProfileImage("user", userProfile.uid, file);
+    await setUserProfile({ avatarUrl });
+  };
+
+  const removeProfileAvatar = async () => {
+    await removeProfileImage("user", userProfile.uid);
+    await setUserProfile({ avatarUrl: "" });
+  };
 
   const sendPasswordResetEmail = useAppStore(
     (state) => state.sendPasswordResetEmail
@@ -447,7 +458,14 @@ export default function Profile() {
         {/* AVATAR */}
 
         <div className="text-center mb-4">
-          <Avatar size={200} />
+          <ProfileImagePicker
+            imageUrl={userProfile.avatarUrl || ""}
+            initials={`${firstName?.[0] || ""}${lastName?.[0] || ""}`.toUpperCase()}
+            label="Your"
+            size={200}
+            onUpload={updateProfileAvatar}
+            onRemove={removeProfileAvatar}
+          />
         </div>
 
         {/* FIRST NAME */}

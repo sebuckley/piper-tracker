@@ -1,4 +1,5 @@
 import { useAppStore } from "../store/useAppStore";
+import useProfileImage from "../hooks/useProfileImage";
 
 export default function Avatar({ size = 48 }) {
    const userProfile = useAppStore(s => s.userProfile);
@@ -7,6 +8,7 @@ export default function Avatar({ size = 48 }) {
   const last = userProfile.lastName?.trim() || "";
 
   const fullName = `${first} ${last}`.trim() || "User";
+  const imageUrl = useProfileImage(userProfile.avatarUrl);
 
   const initials = fullName
     .split(" ")
@@ -30,7 +32,11 @@ export default function Avatar({ size = 48 }) {
         margin: "0 auto"
       }}
     >
-      <span
+      {imageUrl ? <img
+        src={imageUrl}
+        alt={`${fullName}'s profile`}
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+      /> : <span
         style={{
           fontWeight: "700",
           color: "#ffffff",
@@ -38,7 +44,7 @@ export default function Avatar({ size = 48 }) {
         }}
       >
         {initials}
-      </span>
+      </span>}
     </div>
   );
 }

@@ -1,4 +1,7 @@
+import useProfileImage from "../hooks/useProfileImage";
+
 export default function ChildAvatar({ child, name = true, size = 120 }) {
+  const imageUrl = useProfileImage(child?.avatarUrl);
   if (!child) return null;
 
   const fullName = `${child.firstName || ""} ${child.lastName || ""}`.trim();
@@ -32,7 +35,11 @@ export default function ChildAvatar({ child, name = true, size = 120 }) {
           justifyContent: "center"
         }}
       >
-        <span
+        {imageUrl ? <img
+          src={imageUrl}
+          alt={`${fullName || "Child"} profile`}
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        /> : <span
           style={{
             fontSize: `${size / 3}px`,
             fontWeight: "700",
@@ -40,7 +47,7 @@ export default function ChildAvatar({ child, name = true, size = 120 }) {
           }}
         >
           {initials || "?"}
-        </span>
+        </span>}
       </div>
 
       {/* Name + Sport */}

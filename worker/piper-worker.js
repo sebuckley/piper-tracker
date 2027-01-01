@@ -7,6 +7,7 @@ import { trackerD1 } from "./trackerD1";
 import { familyService } from "./familyService";
 import { feedbackService } from "./feedbackService";
 import { activityService } from "./activityService";
+import { profileImageService } from "./profileImageService";
 
 // Adds any code-defined rewards missing from GLOBAL_REWARDS (existing entries win)
 async function seedRewards(env) {
@@ -223,6 +224,16 @@ export default {
     }
     if (path === "/api/activity/heartbeat" || path === "/api/admin/users") {
       const response = await activityService(request, env, principal, path);
+      const headers = new Headers(response.headers);
+      for (const [name, value] of Object.entries(cors())) headers.set(name, value);
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers
+      });
+    }
+    if (path.startsWith("/api/profile-images/")) {
+      const response = await profileImageService(request, env, principal, path);
       const headers = new Headers(response.headers);
       for (const [name, value] of Object.entries(cors())) headers.set(name, value);
       return new Response(response.body, {

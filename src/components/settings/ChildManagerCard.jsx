@@ -4,6 +4,8 @@ import ChildAvatar from "../ChildAvatar";
 import { useAppStore } from "@/store/useAppStore";
 import { getLocalAuthority } from "@/services/getLocalAuthority";
 import { RELATIONSHIP_OPTIONS, resolveRelationship } from "../../utils/relationships";
+import ProfileImagePicker from "../ProfileImagePicker";
+import { uploadProfileImage, removeProfileImage } from "../../utils/profileImageApi";
 
 export default function ChildManagerCard({ child }) {
   const activeChild = useAppStore(s => s.activeChild);
@@ -78,6 +80,16 @@ export default function ChildManagerCard({ child }) {
     setIsEditing(false);
   };
 
+  const updateChildAvatar = async (file) => {
+    const avatarUrl = await uploadProfileImage("child", child.id, file);
+    await updateChild(child.id, { avatarUrl });
+  };
+
+  const removeChildAvatar = async () => {
+    await removeProfileImage("child", child.id);
+    await updateChild(child.id, { avatarUrl: "" });
+  };
+
   return (
     <div
       className="mb-4"
@@ -118,6 +130,19 @@ export default function ChildManagerCard({ child }) {
           School: {child.school || "Not set"} <br />
           School Post Code: {child.schoolPostCode || "Not set"}
         </div>
+
+        {(isOwner || isEditor) && (
+          <div className="mt-3">
+            <ProfileImagePicker
+              imageUrl={child.avatarUrl || ""}
+              initials={fullName.split(" ").filter(Boolean).map(part => part[0]).join("").slice(0, 2)}
+              label={`${child.preferredName || child.firstName || "Child"}'s`}
+              size={100}
+              onUpload={updateChildAvatar}
+              onRemove={removeChildAvatar}
+            />
+          </div>
+        )}
         </div>
 
         {/* ⭐ ACTION BUTTONS */}
