@@ -48,13 +48,13 @@ function PlatformButton({ value, selected, onClick, children }) {
   );
 }
 
-export default function InstallAppPrompt() {
+export default function InstallAppPrompt({ forceVisible = false, initiallyExpanded = false }) {
   const [installEvent, setInstallEvent] = useState(null);
   const [dismissed, setDismissed] = useState(
     () => typeof window !== "undefined" && localStorage.getItem(DISMISS_KEY) === "1"
   );
   const [installed, setInstalled] = useState(isStandalone);
-  const [showInstructions, setShowInstructions] = useState(false);
+  const [showInstructions, setShowInstructions] = useState(initiallyExpanded);
   const [platform, setPlatform] = useState(detectInstallPlatform);
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export default function InstallAppPrompt() {
     };
   }, []);
 
-  if (installed || dismissed) return null;
+  if (installed || (dismissed && !forceVisible)) return null;
 
   const install = async () => {
     if (!installEvent) {

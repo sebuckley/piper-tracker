@@ -2,9 +2,12 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createServer } from "vite";
+import React from "react";
+import { MemoryRouter } from "react-router-dom";
 
 let server;
 let InstallAppPrompt;
+let SettingsView;
 
 before(async () => {
   server = await createServer({
@@ -13,6 +16,7 @@ before(async () => {
   });
   ({ default: InstallAppPrompt } =
     await server.ssrLoadModule("/src/components/InstallAppPrompt.jsx"));
+  ({ SettingsView } = await server.ssrLoadModule("/src/components/Settings.jsx"));
 });
 
 test("install instructions detect common device types", async () => {
@@ -64,7 +68,6 @@ test("PWA manifest and service worker use the GitHub Pages scope", async () => {
 });
 
 test("dashboard install prompt renders a non-blocking install entry point", async () => {
-  const React = (await import("react")).default;
   const { renderToStaticMarkup } = await import("react-dom/server");
   const previousWindow = globalThis.window;
   globalThis.window = undefined;
@@ -76,4 +79,17 @@ test("dashboard install prompt renders a non-blocking install entry point", asyn
   } finally {
     globalThis.window = previousWindow;
   }
+});
+
+test("settings always exposes install to device", async () => {
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const html = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      null,
+      React.createElement(SettingsView, { isSuperAdmin: false })
+    )
+  );
+  assert.match(html, /Install to Device/);
+  assert.match(html, /Show installation steps for this phone, tablet or computer/);
 });

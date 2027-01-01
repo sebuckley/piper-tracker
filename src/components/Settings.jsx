@@ -2,6 +2,8 @@ import { Link } from "react-router-dom";
 import { useAppStore } from "../store/useAppStore";
 import { requestFeedback } from "../utils/feedback";
 import { isSuperAdminUser } from "../utils/adminAccess";
+import { useState } from "react";
+import InstallAppPrompt from "./InstallAppPrompt";
 
 /* =========================================================
    DESIGN
@@ -251,6 +253,7 @@ export default function Settings() {
 
 export function SettingsView({ isSuperAdmin }) {
   const administrationSettings = [];
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
 
   if (isSuperAdmin) {
     administrationSettings.push(
@@ -375,6 +378,20 @@ export function SettingsView({ isSuperAdmin }) {
           action: requestFeedback,
         }]}
       />
+
+      <SettingsSection
+        title="📲 Install Piper Tracker"
+        description="Keep a shortcut on this device even if the dashboard prompt was dismissed."
+        items={[{
+          title: "Install to Device",
+          description: "Show installation steps for this phone, tablet or computer.",
+          icon: "📲",
+          action: () => setShowInstallHelp(true),
+        }]}
+      />
+      {showInstallHelp && (
+        <InstallAppPrompt forceVisible initiallyExpanded />
+      )}
 
       {/* PERSONALISATION */}
       <SettingsSection
