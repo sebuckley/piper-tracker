@@ -1,5 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { resizeProfileImage, validateProfileImage } from "../utils/profileImage";
+import {
+  getProfileCropFrame,
+  moveProfileCrop,
+  resizeProfileImage,
+  validateProfileImage,
+} from "../utils/profileImage";
 
 export default function ProfileImagePicker({
   imageUrl = "",
@@ -18,6 +23,7 @@ export default function ProfileImagePicker({
   const [zoom, setZoom] = useState(1);
   const [x, setX] = useState(50);
   const [y, setY] = useState(50);
+  const [imageAspect, setImageAspect] = useState(1);
   const drag = useRef(null);
 
   useEffect(() => () => {
@@ -39,6 +45,7 @@ export default function ProfileImagePicker({
     setZoom(1);
     setX(50);
     setY(50);
+    setImageAspect(1);
   };
 
   const saveCrop = async () => {
@@ -59,8 +66,10 @@ export default function ProfileImagePicker({
   };
 
   const startDrag = (event) => {
+    event.preventDefault();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     drag.current = {
+      pointerId: event.pointerId,
       pointerX: event.clientX,
       pointerY: event.clientY,
       startX: x,
@@ -69,14 +78,21 @@ export default function ProfileImagePicker({
   };
 
   const moveDrag = (event) => {
-    if (!drag.current) return;
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    event.preventDefault();
     const bounds = event.currentTarget.getBoundingClientRect();
-    const deltaX = ((event.clientX - drag.current.pointerX) / bounds.width) * 100 / zoom;
-    const deltaY = ((event.clientY - drag.current.pointerY) / bounds.height) * 100 / zoom;
-    setX(Math.max(0, Math.min(100, drag.current.startX - deltaX)));
-    setY(Math.max(0, Math.min(100, drag.current.startY - deltaY)));
+    const frame = getProfileCropFrame(imageAspect, 1, zoom);
+    const next = moveProfileCrop(
+      { x: drag.current.startX, y: drag.current.startY },
+      ((event.clientX - drag.current.pointerX) / bounds.width) * 100,
+      ((event.clientY - drag.current.pointerY) / bounds.height) * 100,
+      frame
+    );
+    setX(next.x);
+    setY(next.y);
   };
 
+  const cropFrame = getProfileCropFrame(imageAspect, 1, zoom);
   const shownImage = preview || imageUrl;
   return (
     <div className="text-center">
@@ -172,12 +188,10 @@ export default function ProfileImagePicker({
               onPointerUp={() => { drag.current = null; }}
               onPointerCancel={() => { drag.current = null; }}
               style={{
-                width: "100%",
+                width: "min(100%, 420px)",
                 aspectRatio: "1 / 1",
-                maxHeight: 420,
                 margin: "0 auto 18px",
                 overflow: "hidden",
-                borderRadius: "50%",
                 border: "3px solid #b300ff",
                 background: "#111827",
                 position: "relative",
@@ -190,11 +204,19 @@ export default function ProfileImagePicker({
                 src={cropUrl}
                 alt="Crop preview"
                 draggable="false"
+                onLoad={(event) => {
+                  const { naturalWidth, naturalHeight } = event.currentTarget;
+                  if (naturalWidth && naturalHeight) {
+                    setImageAspect(naturalWidth / naturalHeight);
+                  }
+                }}
                 style={{
-                  width: `${zoom * 100}%`,
-                  height: `${zoom * 100}%`,
-                  objectFit: "cover",
-                  objectPosition: `${x}% ${y}%`,
+                  position: "absolute",
+                  width: `${cropFrame.width}%`,
+                  height: `${cropFrame.height}%`,
+                  maxWidth: "none",
+                  left: `${-((cropFrame.width - 100) * x) / 100}%`,
+                  top: `${-((cropFrame.height - 100) * y) / 100}%`,
                   transform: "translateZ(0)",
                   pointerEvents: "none",
                 }}
@@ -204,8 +226,17 @@ export default function ProfileImagePicker({
                 style={{
                   position: "absolute",
                   inset: 0,
+                  background:
+                    "radial-gradient(circle at center, transparent 0 69.5%, rgba(15,23,42,0.58) 70%)",
+                  pointerEvents: "none",
+                }}
+              />
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "absolute",
+                  inset: 2,
                   borderRadius: "50%",
-                  boxShadow: "0 0 0 999px rgba(15,23,42,0.45)",
                   border: "2px solid rgba(255,255,255,0.95)",
                   pointerEvents: "none",
                 }}
