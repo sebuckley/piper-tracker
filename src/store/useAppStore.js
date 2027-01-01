@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { createMarketplaceSlice } from "./slices/marketplaceSlice";
 
 import { createAuthSlice } from "./slices/authStoreSlice"; 
 import { createChildrenSlice } from "./slices/childSlice";
@@ -45,7 +44,6 @@ export const useAppStore = create((set, get) => ({
   ...createGlobalTemplatesSlice(set, get),
   ...createCalendarSyncSlice(set, get),
   ...createChoresSlice(set, get),
-  ...createMarketplaceSlice(set, get),
 
 }));
 

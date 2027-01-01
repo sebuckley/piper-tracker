@@ -8,7 +8,7 @@ test("Worker denies unauthenticated, forged and cross-family requests before acc
   try {
     const { default: worker } = await server.ssrLoadModule("/worker/piper-worker.js");
     const values = new Map([["state:child-a", "family-a-state"], ["state:child-b", "family-b-state"]]);
-    const  = {
+    const env = {
       FIREBASE_PROJECT_ID: "test-project", FIREBASE_WEB_API_KEY: "test-key",
       TRACKER_DATA: {
         get: async key => values.get(key) ?? null,

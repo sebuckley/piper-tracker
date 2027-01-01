@@ -78,6 +78,23 @@ service cloud.firestore {
         allow delete: if canEdit(familyId);
       }
 
+      match /clubEvents/{eventId} {
+        allow read: if belongsTo(familyId);
+        allow create, update: if canEdit(familyId)
+          && request.resource.data.childId is string
+          && request.resource.data.sportId is string
+          && request.resource.data.clubId is string
+          && request.resource.data.title is string
+          && request.resource.data.startDate is string
+          && request.resource.data.endDate is string
+          && request.resource.data.participation in [
+            'none', 'interested', 'registered', 'attending', 'not_attending'
+          ]
+          && request.resource.data.source == 'family';
+        allow delete: if canEdit(familyId)
+          && resource.data.source == 'family';
+      }
+
       match /children/{childId} {
         allow read: if belongsTo(familyId);
         allow create: if canEdit(familyId)

@@ -150,6 +150,20 @@ test("attendance, closures and imported-event hides respect family roles", async
   await assertFails(setDoc(doc(viewer, ...closurePath), closure));
   await assertFails(getDoc(doc(outsider, ...closurePath)));
 
+  const clubEventPath = ["familyGroups", "a", "clubEvents", "event"];
+  const clubEvent = {
+    childId: "child-a", sportId: "s", clubId: "club", title: "Competition",
+    startDate: "2027-03-01", endDate: "2027-03-01", participation: "interested",
+    source: "family"
+  };
+  await assertSucceeds(setDoc(doc(owner, ...clubEventPath), clubEvent));
+  await assertSucceeds(getDoc(doc(viewer, ...clubEventPath)));
+  await assertFails(setDoc(doc(viewer, ...clubEventPath), clubEvent));
+  await assertFails(getDoc(doc(outsider, ...clubEventPath)));
+  await assertFails(setDoc(doc(owner, ...clubEventPath), { ...clubEvent, source: "club" }));
+  await assertSucceeds(updateDoc(doc(owner, ...clubEventPath), { title: "Updated competition" }));
+  await assertSucceeds(deleteDoc(doc(owner, ...clubEventPath)));
+
   const hiddenPath = ["familyGroups", "a", "hiddenImportedEvents", "hide"];
   const hidden = { sourceId: "source", externalId: "uid", recurrenceId: "" };
   await assertSucceeds(setDoc(doc(owner, ...hiddenPath), hidden));

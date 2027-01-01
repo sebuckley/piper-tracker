@@ -265,32 +265,29 @@ let activities = [
   </div>
 
   
-{/* GIVE A STAR BUTTON */}
-<div className="d-flex justify-content-center mb-2">
-  <Link
-    to="/stars/give"
-    className="btn d-inline-flex align-items-center justify-content-center gap-1"
-    style={{
-      backgroundColor: "#b300ff",
-      color: "white",
-      borderRadius: "12px",
-      padding: "14px 28px",
-      minHeight: "52px",
-      fontSize: "16px",
-      fontWeight: 600,
-      textDecoration: "none",
-      border: "none",
-      transition: "all 0.15s ease",
-    }}
-    onClick={() => {
-      setShowStarsMenu(false);
-      onNavigate?.();
-    }}
-  >
-    <span style={{ fontSize: "22px" }}>⭐</span>
-    Give a Star
-  </Link>
-</div>
+{!isViewer && (
+  <div className="d-flex justify-content-center mb-2">
+    <Link
+      to="/stars/give"
+      className="btn d-inline-flex align-items-center justify-content-center gap-1"
+      style={{
+        backgroundColor: "#b300ff",
+        color: "white",
+        borderRadius: "12px",
+        padding: "14px 28px",
+        minHeight: "52px",
+        fontSize: "16px",
+        fontWeight: 600,
+        textDecoration: "none",
+        border: "none",
+        transition: "all 0.15s ease",
+      }}
+    >
+      <span style={{ fontSize: "22px" }}>⭐</span>
+      Give a Star
+    </Link>
+  </div>
+)}
 
   <div className="col-md-4">
     <div

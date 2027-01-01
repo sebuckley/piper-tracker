@@ -115,6 +115,10 @@ export default function ActivityCard({
             </div>
           )}
 
+          {type === "achievement" && activity.name && (
+            <div className="text-muted small">Activity: {activity.name}</div>
+          )}
+
           <div className="text-muted small">
             {new Date(activity.date).toLocaleString()}
           </div>

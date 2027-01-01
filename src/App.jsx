@@ -67,11 +67,9 @@ import SavingsGoals from "./components/bank/SavingGoals";
 
 import Chores from "./components/chores/Chores";
 
-import Marketplace from "./components/marketplace/Marketplace";
-
 import FooterPublic from "./components/FooterPublic";
 
-async function logLoginStep(label, action) {``
+async function logLoginStep(label, action) {
   const start = Date.now();
   console.info(`[Login] ${label}: started`);
   const warning = setTimeout(() => {
@@ -463,8 +461,6 @@ export default function App() {
             <Route path="/bank/savings-goals/:accountId" element={<SavingsGoals />} />
 
             <Route path="/chores" element={<Chores />} />
-
-            <Route path="/marketplace" element={<Marketplace />} />
 
           </Routes>
         </div>
