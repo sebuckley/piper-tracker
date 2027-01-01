@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore";
 import { workerFetch } from "../../utils/workerFetch";
 import { getAdminEnvironment } from "../settings/adminApi";
+import Breadcrumb from "../reusable/Breadcrumb";
 
 function dateLabel(value) {
   const date = new Date(Number(value));
@@ -161,11 +162,7 @@ export default function FeedbackAdmin() {
 
   return (
     <div className="container mt-4" style={{ maxWidth: 1100 }}>
-      <div className="mb-3">
-        <Link to="/settings">Settings</Link>
-        <span className="mx-2">›</span>
-        <span>Feedback</span>
-      </div>
+      <Breadcrumb page="Feedback" adminPath={`/settings/admin${search}`} />
       <h2 className="h3 mb-4" style={{ color: "#b300ff", fontWeight: 700 }}>Feedback Administration</h2>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {loading && <div role="status">Loading feedback…</div>}

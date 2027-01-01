@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAdminApprovals } from "./useAdminApprovals";
 import InvitationGenerator from "./InvitationGenerator";
+import Breadcrumb from "../reusable/Breadcrumb";
 
 const pendingPaths = [
   "/api/pending/sports", "/api/pending/skills", "/api/pending/routines",
@@ -10,7 +11,7 @@ const pendingPaths = [
 
 export default function AdminPanel() {
   const navigate = useNavigate();
-  const { environment, apiBase, query, data, error, retry } = useAdminApprovals(pendingPaths);
+  const { environment, apiBase, query, adminLink, data, error, retry } = useAdminApprovals(pendingPaths);
   const counts = data ? {
     sports: data[0].length, skills: data[1].length, routines: data[2].length,
     clubs: data[3].length + data[4].length, categories: data[5].length, rewards: data[6].length,
@@ -20,23 +21,7 @@ export default function AdminPanel() {
   return (
     <div className="container mt-4">
 
-      {/* ⭐ Breadcrumb */}
-      <div className="mb-3">
-        <nav style={{ fontWeight: 600, fontSize: "18px", textAlign: "left" }}>
-          <Link
-            to="/settings"
-            style={{
-              color: "#b300ff",
-              fontWeight: 600,
-              textDecoration: "none"
-            }}
-          >
-            Settings
-          </Link>
-          <span style={{ color: "#1f2a44", margin: "0 8px" }}>›</span>
-          <span style={{ color: "#1f2a44" }}>Admin Panel</span>
-        </nav>
-      </div>
+      <Breadcrumb adminPath={adminLink} />
 
       {/* ⭐ Page Title */}
       <h2

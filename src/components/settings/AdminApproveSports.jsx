@@ -2,9 +2,9 @@ import { useState } from "react";
 import { API_BASE } from "../../config/api";
 import { useNavigate } from "react-router-dom";
 import { useAppStore } from "../../store/useAppStore"; 
-import { Link } from "react-router-dom";
 import { useAdminApprovals } from "./useAdminApprovals";
 import AdminApprovalStatus from "./AdminApprovalStatus";
+import Breadcrumb from "../reusable/Breadcrumb";
 
 export default function AdminApproveSports() {
 
@@ -42,16 +42,7 @@ export default function AdminApproveSports() {
   return (
     <div className="container mt-4">
 
-      {/* ⭐ Breadcrumb */}
-      <div className="mb-3">
-        <nav style={{ fontWeight: 600, fontSize: "18px", textAlign: "left" }}>
-          <Link to={adminLink} style={{ color: "#b300ff", textDecoration: "none" }}>
-            Admin Panel
-          </Link>
-          <span style={{ color: "#1f2a44", margin: "0 6px" }}>›</span>
-          <span style={{ color: "#1f2a44" }}>Approve Sports</span>
-        </nav>
-      </div>
+      <Breadcrumb page="Approve Sports" adminPath={adminLink} />
       <AdminApprovalStatus environment={environment} adminLink={adminLink} error={error} loading={!data} retry={retry} />
       
       <h2 className="h3 mb-4" style={{ color: "#b300ff", fontWeight: 700 }}>

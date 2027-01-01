@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useAdminApprovals } from "./useAdminApprovals";
 import AdminApprovalStatus from "./AdminApprovalStatus";
+import Breadcrumb from "../reusable/Breadcrumb";
 
 export default function AdminApproveClubs() {
   const { environment, adminLink, data, setData, error, busy, runAction, retry } = useAdminApprovals(["/api/pending/clubs", "/api/pending/club-updates"]);
@@ -101,16 +101,7 @@ export default function AdminApproveClubs() {
   return (
     <div className="container mt-4">
 
-      {/* ⭐ Breadcrumb */}
-      <div className="mb-3">
-        <nav style={{ fontWeight: 600, fontSize: "18px", textAlign: "left" }}>
-          <Link to={adminLink} style={{ color: "#b300ff", textDecoration: "none" }}>
-            Admin Panel
-          </Link>
-          <span style={{ color: "#1f2a44", margin: "0 6px" }}>›</span>
-          <span style={{ color: "#1f2a44" }}>Approve Clubs</span>
-        </nav>
-      </div>
+      <Breadcrumb page="Approve Clubs" adminPath={adminLink} />
       <AdminApprovalStatus environment={environment} adminLink={adminLink} error={error} loading={!data} retry={retry} />
 
       {/* ⭐ NEW CLUBS */}

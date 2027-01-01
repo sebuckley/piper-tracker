@@ -49,6 +49,8 @@ test("admin environment selection and request failures", async () => {
       React.createElement(MemoryRouter, { initialEntries: ["/settings/admin?environment=production"] }, element)
     );
     const panel = render(React.createElement(AdminPanel));
+    assert.match(panel, /aria-label="Breadcrumb"/);
+    assert.match(panel, />Settings<\/a>.*>Admin<\/span>/s);
     for (const route of ["approve-sports", "approveskills", "approveroutines", "approvecategories", "approverewards", "approveclubs"]) {
       assert.match(panel, new RegExp(`${route}\\?environment=production`));
     }
@@ -56,6 +58,9 @@ test("admin environment selection and request failures", async () => {
     for (const name of ["Sports", "Skills", "Routines", "Categories", "Rewards", "Clubs"]) {
       const { default: ApprovalPage } = await server.ssrLoadModule(`/src/components/settings/AdminApprove${name}.jsx`);
       const html = render(React.createElement(ApprovalPage));
+      assert.match(html, /aria-label="Breadcrumb"/);
+      assert.match(html, />Settings<\/a>/);
+      assert.match(html, /href="\/settings\/admin\?environment=production"[^>]*>Admin<\/a>/);
       assert.match(html, /Approval environment:.*Production/);
       assert.match(html, /settings\/admin\?environment=production/);
     }

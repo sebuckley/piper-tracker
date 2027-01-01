@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { resolveEmoji } from "../../utils/rewardEmojis";
 import { useAdminApprovals } from "./useAdminApprovals";
 import AdminApprovalStatus from "./AdminApprovalStatus";
+import Breadcrumb from "../reusable/Breadcrumb";
 
 export default function AdminApproveRewards() {
   const { environment, adminLink, data, setData, error, busy, runAction, retry } = useAdminApprovals(["/api/pending/rewards"]);
@@ -37,15 +37,7 @@ export default function AdminApproveRewards() {
 
   return (
     <div className="container mt-4">
-      <div className="mb-3">
-        <nav style={{ fontWeight: 600, fontSize: "18px", textAlign: "left" }}>
-          <Link to={adminLink} style={{ color: "#b300ff", textDecoration: "none" }}>
-            Admin Panel
-          </Link>
-          <span style={{ color: "#1f2a44", margin: "0 6px" }}>›</span>
-          <span style={{ color: "#1f2a44" }}>Approve Rewards</span>
-        </nav>
-      </div>
+      <Breadcrumb page="Approve Rewards" adminPath={adminLink} />
       <AdminApprovalStatus environment={environment} adminLink={adminLink} error={error} loading={!data} retry={retry} />
 
       <h2 className="h3 mb-4" style={{ color: "#b300ff", fontWeight: 700 }}>
