@@ -1,10 +1,13 @@
-import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc } from "firebase/firestore";
+import { collection, getDocs, doc, updateDoc, setDoc, deleteDoc, onSnapshot } from "firebase/firestore";
 import { db } from "../../hooks/firebaseConfig";
 import { API_BASE } from "../../config/api";
 import { initializeNewChildTracker } from "../../utils/newChildTracker";
 import { reserveChildTracker } from "../../utils/registration";
 
-export const createChildrenSlice = (set, get) => ({
+export const createChildrenSlice = (set, get) => {
+  let childSettingsUnsubscribe = () => {};
+
+  return ({
 
   children: [],
   activeChild: null,
@@ -26,6 +29,56 @@ export const createChildrenSlice = (set, get) => ({
 
     set({ children });
     return children;
+  },
+
+  watchActiveChildSettings: () => {
+    childSettingsUnsubscribe();
+    const familyGroupId = get().familyGroupId;
+    const childId = get().activeChild;
+    if (!familyGroupId || !childId) {
+      childSettingsUnsubscribe = () => {};
+      return childSettingsUnsubscribe;
+    }
+    const childRef = doc(
+      db,
+      "familyGroups",
+      familyGroupId,
+      "children",
+      childId
+    );
+    const unsubscribe = onSnapshot(
+      childRef,
+      (snapshot) => {
+        if (!snapshot.exists()) return;
+        const persisted = snapshot.data();
+        if (get().activeChild !== childId ||
+            get().familyGroupId !== familyGroupId) return;
+        set((state) => ({
+          children: state.children.map((child) =>
+            child.id === childId
+              ? {
+                  ...child,
+                  allowRewardRequests:
+                    persisted.allowRewardRequests !== false,
+                }
+              : child
+          ),
+        }));
+      },
+      (error) => {
+        console.error(
+          "Could not watch active child settings:",
+          error.code
+        );
+      }
+    );
+    childSettingsUnsubscribe = unsubscribe;
+    return () => {
+      if (childSettingsUnsubscribe === unsubscribe) {
+        unsubscribe();
+        childSettingsUnsubscribe = () => {};
+      }
+    };
   },
 
   // ---------------------------------------------------------
@@ -146,4 +199,5 @@ setActiveChild: (childId) => {
     }
   }
 
-});
+  });
+};

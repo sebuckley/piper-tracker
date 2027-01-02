@@ -6,11 +6,14 @@ import { API_BASE } from "../../config/api";
 import RewardCard from "../rewards/RewardCard";
 import EmojiPicker from "../rewards/EmojiPicker";
 import { resolveEmoji } from "../../utils/rewardEmojis";
+import RewardRequestToggle from "../rewards/RewardRequestToggle";
 
 export default function RewardsSettings() {
 
   const rewards = useAppStore(s => s.rewards);
   const addReward = useAppStore(s => s.addReward);
+  const activeChild = useAppStore(s => s.activeChild);
+  const isViewer = useAppStore(s => s.isViewer());
 
 
   const [showAddForm, setShowAddForm] = useState(false);
@@ -124,6 +127,9 @@ export default function RewardsSettings() {
       >
         Reward Templates
       </h2>
+      {!isViewer && activeChild && (
+        <RewardRequestToggle childId={activeChild} />
+      )}
 
       {/* Section Header + Add Button */}
       <div className="d-flex justify-content-between align-items-center mb-3">

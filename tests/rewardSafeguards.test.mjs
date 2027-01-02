@@ -33,7 +33,14 @@ before(async () => {
             export const collection = (...args) => args;
             export const doc = (...args) => args;
             export const onSnapshot = () => () => {};
+            export const getDoc = async () => ({
+              exists: () => Boolean(globalThis.__rewardChildSetting),
+              data: () => globalThis.__rewardChildSetting
+            });
             export const runTransaction = async (_db, callback) => {
+              if (globalThis.__rewardTransactionError) {
+                throw globalThis.__rewardTransactionError;
+              }
               const record = globalThis.__rewardTransactionRecord;
               const operations = [];
               const transaction = {
@@ -66,11 +73,15 @@ after(async () => {
   await server.close();
   delete globalThis.__rewardTransactionRecord;
   delete globalThis.__rewardTransactionOperations;
+  delete globalThis.__rewardChildSetting;
+  delete globalThis.__rewardTransactionError;
 });
 
 beforeEach(() => {
   globalThis.__rewardTransactionRecord = null;
   globalThis.__rewardTransactionOperations = [];
+  globalThis.__rewardChildSetting = null;
+  globalThis.__rewardTransactionError = null;
   const base = {
     activeChild: "child-1",
     familyGroupId: "family-1",
@@ -182,4 +193,16 @@ test("parent approval honours Stars reserved by other pending requests", () => {
   ];
   assert.equal(state.redeemReward("reward-1").ok, true);
   assert.equal(state.starBalance, 0);
+});
+
+test("stale child UI refreshes to paused after server rejection", async () => {
+  globalThis.__rewardChildSetting = { allowRewardRequests: false };
+  const error = new Error("permission denied");
+  error.code = "permission-denied";
+  globalThis.__rewardTransactionError = error;
+  state.children = [{ id: "child-1", allowRewardRequests: true }];
+
+  assert.equal(await state.requestReward("reward-1"), false);
+  assert.equal(state.children[0].allowRewardRequests, false);
+  assert.match(state.rewardRequestError, /paused by your parent/);
 });

@@ -301,6 +301,11 @@ export default function App() {
     return useAppStore.getState().watchRewardRequests();
   }, [user, familyGroupId, activeChild]);
 
+  useEffect(() => {
+    if (!user || !familyGroupId || !activeChild) return;
+    return useAppStore.getState().watchActiveChildSettings();
+  }, [user, familyGroupId, activeChild]);
+
   if (authLoading) return <HoldScreen2
       title="Logging You In"
       subtitle="Please wait a moment while we prepare your personalised planner."

@@ -6,6 +6,7 @@ import { getLocalAuthority } from "@/services/getLocalAuthority";
 import { RELATIONSHIP_OPTIONS, resolveRelationship } from "../../utils/relationships";
 import ProfileImagePicker from "../ProfileImagePicker";
 import { uploadProfileImage, removeProfileImage } from "../../utils/profileImageApi";
+import RewardRequestToggle from "../rewards/RewardRequestToggle";
 
 export default function ChildManagerCard({ child }) {
   const activeChild = useAppStore(s => s.activeChild);
@@ -131,29 +132,7 @@ export default function ChildManagerCard({ child }) {
           School Post Code: {child.schoolPostCode || "Not set"}
         </div>
 
-        <div className="form-check form-switch mb-3">
-          <input
-            className="form-check-input"
-            type="checkbox"
-            id={`allow-reward-requests-${child.id}`}
-            checked={child.allowRewardRequests !== false}
-            disabled={!isOwner && !isEditor}
-            onChange={(event) =>
-              updateChild(child.id, {
-                allowRewardRequests: event.target.checked
-              })
-            }
-          />
-          <label
-            className="form-check-label"
-            htmlFor={`allow-reward-requests-${child.id}`}
-          >
-            Allow Reward Requests
-          </label>
-          <div className="small text-muted">
-            Pause requests without affecting Stars, rewards or existing pending requests.
-          </div>
-        </div>
+        <RewardRequestToggle childId={child.id} compact />
 
         {(isOwner || isEditor) && (
           <div className="mt-3">

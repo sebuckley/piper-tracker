@@ -81,6 +81,7 @@ function setState(overrides = {}) {
     getAvailableRewardStars: () => 5,
     redeemReward: () => ({ ok: true }),
     requestReward: async () => true,
+    updateChild: async () => true,
     ...overrides,
   };
 }
@@ -158,6 +159,12 @@ test("parent sees approval controls but child does not", async () => {
   const child = await renderRewards({ rewardRequests: [request] });
   assert.ok(!buttons(child).includes("Approve"));
   assert.ok(!buttons(child).includes("Deny"));
+  assert.equal(
+    child.root.findAllByProps({
+      id: "allow-reward-requests-child-1",
+    }).length,
+    0
+  );
   await act(async () => child.unmount());
 
   const parent = await renderRewards({
@@ -167,5 +174,11 @@ test("parent sees approval controls but child does not", async () => {
   });
   assert.ok(buttons(parent).includes("Approve"));
   assert.ok(buttons(parent).includes("Deny"));
+  assert.equal(
+    parent.root.findAllByProps({
+      id: "allow-reward-requests-child-1",
+    }).length,
+    1
+  );
   await act(async () => parent.unmount());
 });

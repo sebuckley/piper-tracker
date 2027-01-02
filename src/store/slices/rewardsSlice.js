@@ -5,6 +5,7 @@ import { POCKET_MONEY_REWARD_ID, pocketMoneyReward } from "../../data/rewardsDat
 import {
   collection,
   doc,
+  getDoc,
   onSnapshot,
   runTransaction,
 } from "firebase/firestore";
@@ -200,6 +201,34 @@ export const createRewardsSlice = (set, get) => ({
       if (error?.message === "already-requested") {
         set({ rewardRequestError: "This reward is already waiting for parent approval." });
         return false;
+      }
+      if (error?.code === "permission-denied") {
+        try {
+          const childSnapshot = await getDoc(doc(
+            db,
+            "familyGroups",
+            familyGroupId,
+            "children",
+            activeChild
+          ));
+          if (
+            childSnapshot.exists() &&
+            childSnapshot.data()?.allowRewardRequests === false
+          ) {
+            set((current) => ({
+              children: current.children.map((item) =>
+                item.id === activeChild
+                  ? { ...item, allowRewardRequests: false }
+                  : item
+              ),
+              rewardRequestError:
+                "Reward requests were paused by your parent. Refresh completed.",
+            }));
+            return false;
+          }
+        } catch {
+          // Keep the normal request failure below.
+        }
       }
       console.error("Could not send reward request:", error.code);
       set({ rewardRequestError: "Could not send the reward request. Please try again." });

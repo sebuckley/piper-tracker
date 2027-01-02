@@ -3,6 +3,7 @@ import { useAppStore } from "../store/useAppStore";
 import { currencySymbol } from "../utils/currency";
 import RewardLog from "./RewardLog";
 import RewardCard from "./rewards/RewardCard";  
+import RewardRequestToggle from "./rewards/RewardRequestToggle";
 
 export default function Rewards() {
   const rewards = useAppStore(s => s.rewards);
@@ -100,6 +101,9 @@ export default function Rewards() {
       >
         Rewards
       </h2>
+      {!isViewer && activeChild && (
+        <RewardRequestToggle childId={activeChild} />
+      )}
       {rewardRequestError && <div className="alert alert-danger" role="alert">{rewardRequestError}</div>}
       {pickError && !pickReward && (
         <div className="alert alert-danger" role="alert">{pickError}</div>
