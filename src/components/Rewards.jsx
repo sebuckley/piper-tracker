@@ -12,11 +12,16 @@ export default function Rewards() {
   const redeemReward = useAppStore(s => s.redeemReward);
   const requestReward = useAppStore(s => s.requestReward);
   const rewardRequests = useAppStore(s => s.rewardRequests);
+  const rewardRequestHistory = useAppStore(s => s.rewardRequestHistory);
   const rewardRequestError = useAppStore(s => s.rewardRequestError);
+  const rewardRequestInFlight = useAppStore(s => s.rewardRequestInFlight);
+  const activeChild = useAppStore(s => s.activeChild);
+  const children = useAppStore(s => s.children);
+  const availableStars = useAppStore(s => s.getAvailableRewardStars());
 
   const isViewer = useAppStore(s => s.isViewer());
-  const isEditor = useAppStore(s => s.isEditor());
-  const isOwner = useAppStore(s => s.isOwner());
+  const requestsAllowed =
+    children.find(child => child.id === activeChild)?.allowRewardRequests !== false;
 
   // Pocket money can only be paid into current accounts
   const currentAccounts = Object.values(bankAccounts ?? {}).filter(a => a.type === "current");
@@ -26,23 +31,26 @@ export default function Rewards() {
   const [pickAmount, setPickAmount] = useState(1);
   const [pickMode, setPickMode] = useState("redeem");
   const [pickError, setPickError] = useState("");
+  const [pickExpectedCost, setPickExpectedCost] = useState(null);
 
   const AMOUNT_OPTIONS = [1, 5, 10, 15, 20];
 
-  const openPicker = (reward, mode, amount) => {
+  const openPicker = (reward, mode, amount, expectedCost) => {
     setPickError("");
     setPickMode(mode);
     setPickAmount(amount ?? AMOUNT_OPTIONS[0]);
     setPickAccountId(currentAccounts[0]?.id ?? "");
     setPickRewardId(reward.id);
+    setPickExpectedCost(expectedCost);
   };
 
-  const redeemOrPick = (reward, amount) => {
+  const redeemOrPick = (reward, amount, expectedCost) => {
     if (reward?.type !== "pocketMoney") {
-      redeemReward(reward.id);
+      const result = redeemReward(reward.id, { expectedCost });
+      if (!result?.ok) setPickError(result?.error || "Couldn't redeem this reward");
       return;
     }
-    openPicker(reward, "redeem", amount);
+    openPicker(reward, "redeem", amount, expectedCost);
   };
 
   const requestOrPick = (reward) => {
@@ -61,20 +69,16 @@ export default function Rewards() {
       if (await requestReward(pickRewardId, { amount: pickAmount })) setPickRewardId(null);
       return;
     }
-    const res = redeemReward(pickRewardId, { accountId: pickAccountId, amount: pickAmount });
+    const res = redeemReward(pickRewardId, {
+      accountId: pickAccountId,
+      amount: pickAmount,
+      expectedCost: pickExpectedCost,
+    });
     if (res?.ok) setPickRewardId(null);
     else setPickError(res?.error || "Couldn't redeem this reward");
   };
 
   const pickReward = rewards.find(r => r.id === pickRewardId);
-
-  // Accent colour based on cost
-  const getAccentColor = (cost) => {
-    if (cost <= 5) return "#28a745";     // green (low)
-    if (cost <= 20) return "#b300ff";    // purple (medium)
-    if (cost <= 40) return "#f5b800";    // gold (high)
-    return "#cc0033";                    // red (very high)
-  };
 
   // Sort rewards low → high cost; hide pocket money until a current account exists
   const sortedRewards = [...rewards]
@@ -97,6 +101,19 @@ export default function Rewards() {
         Rewards
       </h2>
       {rewardRequestError && <div className="alert alert-danger" role="alert">{rewardRequestError}</div>}
+      {pickError && !pickReward && (
+        <div className="alert alert-danger" role="alert">{pickError}</div>
+      )}
+      {isViewer && !requestsAllowed && (
+        <div className="alert alert-info" role="status">
+          Reward requests are paused by your parent. You can keep browsing and earning Stars.
+        </div>
+      )}
+      {isViewer && availableStars < starBalance && (
+        <div className="small text-center text-muted mb-3">
+          {starBalance - availableStars} Stars are reserved by pending requests.
+        </div>
+      )}
 
       {/* ⭐ Star Balance — matches Dashboard */}
  <div className="d-flex justify-content-center mb-4">
@@ -120,7 +137,7 @@ export default function Rewards() {
     </div>
 
       {/* Pending Requests (Owner Only) */}
-      {isOwner && rewardRequests.length > 0 && (
+      {!isViewer && rewardRequests.length > 0 && (
         <div className="mb-4">
           <h3
             className="h4 mb-3"
@@ -134,8 +151,22 @@ export default function Rewards() {
               key={req.id}
               item={req}
               type="request"
-              onApprove={() => redeemOrPick(rewards.find(r => r.id === req.id) ?? req, req.amount)}
-              onDeny={() => useAppStore.getState().denyRewardRequest(req.id)}
+              onApprove={() =>
+                redeemOrPick(
+                  rewards.find(r => r.id === req.rewardId || r.id === req.id) ?? req,
+                  req.amount,
+                  req.cost
+                )
+              }
+              onDeny={() => {
+                const reason = window.prompt(
+                  "Optional reason for declining this request:",
+                  ""
+                );
+                if (reason !== null) {
+                  useAppStore.getState().denyRewardRequest(req.id, reason);
+                }
+              }}
             />
           ))}
         </div>
@@ -151,12 +182,13 @@ export default function Rewards() {
         </h3>
 
         {sortedRewards.map(r => {
-          const accentColor = getAccentColor(r.cost);
-
           return (
             <RewardCard
               key={r.id}
               item={r}
+              requestsAllowed={requestsAllowed}
+              availableStars={availableStars}
+              requestInFlight={rewardRequestInFlight === r.id}
               onRedeem={() => redeemOrPick(r)}
               onRequest={() => requestOrPick(r)}
             />
@@ -192,7 +224,11 @@ export default function Rewards() {
                   <button
                     key={a}
                     type="button"
-                    disabled={!affordable && pickMode === "redeem"}
+                    disabled={
+                      (!affordable && pickMode === "redeem") ||
+                      (pickMode === "request" &&
+                        (!requestsAllowed || stars > availableStars))
+                    }
                     className="btn"
                     style={{
                       borderRadius: "10px", fontWeight: 600,
@@ -236,6 +272,12 @@ export default function Rewards() {
               <button
                 className="btn"
                 style={{ backgroundColor: "#b300ff", color: "white", fontWeight: 600, borderRadius: "10px" }}
+                disabled={
+                  Boolean(rewardRequestInFlight) ||
+                  (pickMode === "request" &&
+                    (!requestsAllowed ||
+                      starsFor(pickReward, pickAmount) > availableStars))
+                }
                 onClick={confirmPocketMoney}
               >
                 Confirm
@@ -253,6 +295,47 @@ export default function Rewards() {
       )}
 
       {/* Reward Log */}
+      {rewardRequestHistory.length > 0 && (
+        <div className="mb-4">
+          <h3 className="h4 mb-3" style={{ color: "#1f2a44", fontWeight: 600 }}>
+            Reward Request History
+          </h3>
+          {rewardRequestHistory.map(request => (
+            <div
+              key={request.id}
+              className="p-3 mb-2"
+              style={{
+                background: "white",
+                border: "1px solid #e6e6e6",
+                borderRadius: "14px",
+                textAlign: "left",
+              }}
+            >
+              <strong style={{ color: "#1f2a44" }}>
+                {request.emoji} {request.name}
+              </strong>
+              <div
+                className="small fw-semibold"
+                style={{
+                  color: request.status === "declined" ? "#cc0033" : "#15803d",
+                }}
+              >
+                {request.status === "declined"
+                  ? "Request Declined"
+                  : "Reward Approved"}
+              </div>
+              <div className="small text-muted">
+                {new Date(request.reviewedAt || 0).toLocaleString()}
+              </div>
+              {request.status === "declined" && request.reason && (
+                <div className="small mt-1" style={{ color: "#64748b" }}>
+                  Reason: {request.reason}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       <RewardLog />
     </div>
   );

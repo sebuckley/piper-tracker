@@ -131,6 +131,30 @@ export default function ChildManagerCard({ child }) {
           School Post Code: {child.schoolPostCode || "Not set"}
         </div>
 
+        <div className="form-check form-switch mb-3">
+          <input
+            className="form-check-input"
+            type="checkbox"
+            id={`allow-reward-requests-${child.id}`}
+            checked={child.allowRewardRequests !== false}
+            disabled={!isOwner && !isEditor}
+            onChange={(event) =>
+              updateChild(child.id, {
+                allowRewardRequests: event.target.checked
+              })
+            }
+          />
+          <label
+            className="form-check-label"
+            htmlFor={`allow-reward-requests-${child.id}`}
+          >
+            Allow Reward Requests
+          </label>
+          <div className="small text-muted">
+            Pause requests without affecting Stars, rewards or existing pending requests.
+          </div>
+        </div>
+
         {(isOwner || isEditor) && (
           <div className="mt-3">
             <ProfileImagePicker

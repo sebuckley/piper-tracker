@@ -19,11 +19,17 @@ before(async () => {
         avatarUrl: "", createdAt: 123, familyGroupId: "a", role: "owner", Admin: "Super_admin"
       }),
       setDoc(doc(db, "users", "owner-b"), { familyGroupId: "b", role: "owner", Admin: "user" }),
-      setDoc(doc(db, "users", "viewer-a"), { familyGroupId: "a", role: "viewer", Admin: "user" }),
+      setDoc(doc(db, "users", "viewer-a"), {
+        familyGroupId: "a", role: "viewer", Admin: "user",
+        email: "child-a@example.test", linkedChildId: "child-a"
+      }),
       setDoc(doc(db, "users", "editor-a"), { familyGroupId: "a", role: "editor", Admin: "user" }),
       setDoc(doc(db, "familyGroups", "a"), { name: "A", encryptionKey: "key-a", members: [] }),
       setDoc(doc(db, "familyGroups", "b"), { name: "B", encryptionKey: "key-b", members: [] }),
-      setDoc(doc(db, "familyGroups", "a", "children", "child-a"), { firstName: "A" }),
+      setDoc(doc(db, "familyGroups", "a", "children", "child-a"), {
+        firstName: "A", email: "child-a@example.test"
+      }),
+      setDoc(doc(db, "familyGroups", "a", "children", "child-c"), { firstName: "C" }),
       setDoc(doc(db, "familyGroups", "b", "children", "child-b"), { firstName: "B" }),
       setDoc(doc(db, "trackerOwners", "child-a"), { familyGroupId: "a" }),
       setDoc(doc(db, "trackerOwners", "child-b"), { familyGroupId: "b" }),
@@ -125,15 +131,57 @@ test("calendar records are readable by family members and writable only by famil
 
 test("device privileges and reward requests respect family roles", async () => {
   const owner = environment.authenticatedContext("owner-a").firestore();
+  const editor = environment.authenticatedContext("editor-a").firestore();
   const viewer = environment.authenticatedContext("viewer-a").firestore();
   const device = doc(viewer, "familyGroups", "a", "devices", "viewer-device");
   await assertSucceeds(setDoc(device, { uid: "viewer-a", roleOverride: null, isChildDevice: false, lastSeen: 1 }));
   await assertFails(updateDoc(device, { roleOverride: "owner" }));
   await assertSucceeds(updateDoc(device, { lastSeen: 2 }));
-  const request = doc(viewer, "familyGroups", "a", "children", "child-a", "rewardRequests", "request");
-  await assertSucceeds(setDoc(request, { rewardId: "one" }));
+  const request = doc(viewer, "familyGroups", "a", "children", "child-a", "rewardRequests", "one");
+  const validRequest = {
+    rewardId: "one", name: "Reward", category: "Treat", emoji: "⭐",
+    cost: 5, requestedBy: "child@example.test", requestedAt: 1,
+    requestedDeviceId: null
+  };
+  await assertSucceeds(setDoc(request, validRequest));
   await assertFails(deleteDoc(request));
-  await assertSucceeds(deleteDoc(doc(owner, "familyGroups", "a", "children", "child-a", "rewardRequests", "request")));
+  await assertFails(updateDoc(request, { cost: 1 }));
+  await assertFails(setDoc(
+    doc(viewer, "familyGroups", "a", "children", "child-c", "rewardRequests", "other"),
+    { ...validRequest, rewardId: "other" }
+  ));
+  await assertFails(setDoc(
+    doc(viewer, "familyGroups", "a", "children", "child-a", "rewardRequests", "wrong-id"),
+    validRequest
+  ));
+  const history = doc(owner, "familyGroups", "a", "children", "child-a", "rewardRequestHistory", "history");
+  await assertSucceeds(setDoc(history, { ...validRequest, status: "declined", reason: "Next week" }));
+  await assertSucceeds(getDoc(
+    doc(viewer, "familyGroups", "a", "children", "child-a", "rewardRequestHistory", "history")
+  ));
+  await assertFails(updateDoc(history, { reason: "Changed" }));
+  await assertSucceeds(deleteDoc(doc(editor, "familyGroups", "a", "children", "child-a", "rewardRequests", "one")));
+  await assertFails(deleteDoc(history));
+});
+
+test("per-child reward request pause applies to child requests only", async () => {
+  const owner = environment.authenticatedContext("owner-a").firestore();
+  const viewer = environment.authenticatedContext("viewer-a").firestore();
+  const child = doc(owner, "familyGroups", "a", "children", "child-a");
+  await assertSucceeds(updateDoc(child, { allowRewardRequests: false }));
+  await assertFails(setDoc(
+    doc(viewer, "familyGroups", "a", "children", "child-a", "rewardRequests", "paused"),
+    {
+      rewardId: "paused", name: "Paused", category: "Treat", emoji: "⭐",
+      cost: 1, requestedBy: "child@example.test", requestedAt: 1,
+      requestedDeviceId: null
+    }
+  ));
+  await assertFails(updateDoc(
+    doc(viewer, "familyGroups", "a", "children", "child-a"),
+    { allowRewardRequests: true }
+  ));
+  await assertSucceeds(updateDoc(child, { allowRewardRequests: true }));
 });
 
 test("attendance, closures and imported-event hides respect family roles", async () => {

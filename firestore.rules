@@ -23,6 +23,21 @@ service cloud.firestore {
       return belongsTo(familyId) && profile().data.role == 'owner';
     }
 
+    function canAccessChild(familyId, childId) {
+      return canEdit(familyId)
+        || (belongsTo(familyId)
+          && profile().data.role == 'viewer'
+          && (profile().data.linkedChildId == childId
+            || profile().data.email ==
+              get(/databases/$(database)/documents/familyGroups/$(familyId)/children/$(childId)).data.email));
+    }
+
+    function rewardRequestsAllowed(familyId, childId) {
+      return !('allowRewardRequests' in
+          get(/databases/$(database)/documents/familyGroups/$(familyId)/children/$(childId)).data)
+        || get(/databases/$(database)/documents/familyGroups/$(familyId)/children/$(childId)).data.allowRewardRequests == true;
+    }
+
     match /users/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
       allow update: if signedIn() && request.auth.uid == uid
@@ -102,8 +117,25 @@ service cloud.firestore {
         allow update, delete: if canEdit(familyId);
 
         match /rewardRequests/{requestId} {
-          allow read, create: if belongsTo(familyId);
-          allow update, delete: if isOwner(familyId);
+          allow read: if canAccessChild(familyId, childId);
+          allow create: if canAccessChild(familyId, childId)
+            && rewardRequestsAllowed(familyId, childId)
+            && requestId == request.resource.data.rewardId
+            && request.resource.data.keys().hasAll([
+              'rewardId', 'name', 'category', 'emoji', 'cost',
+              'requestedBy', 'requestedAt', 'requestedDeviceId'
+            ])
+            && request.resource.data.rewardId is string
+            && request.resource.data.cost is number
+            && request.resource.data.cost > 0;
+          allow update, delete: if canEdit(familyId);
+        }
+
+        match /rewardRequestHistory/{historyId} {
+          allow read: if canAccessChild(familyId, childId);
+          allow create: if canEdit(familyId)
+            && request.resource.data.status in ['approved', 'declined'];
+          allow update, delete: if false;
         }
 
         match /attendanceOverrides/{occurrenceId} {

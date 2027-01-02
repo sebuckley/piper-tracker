@@ -2,7 +2,12 @@ import { workerFetch } from "../../utils/workerFetch";
 import { nanoid } from "nanoid";
 import { API_BASE } from "../../config/api";
 import { POCKET_MONEY_REWARD_ID, pocketMoneyReward } from "../../data/rewardsData";
-import { collection, deleteDoc, doc, onSnapshot, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  onSnapshot,
+  runTransaction,
+} from "firebase/firestore";
 import { db } from "../../hooks/firebaseConfig";
 
 // ---------------------------------------------------------
@@ -15,20 +20,40 @@ export const createRewardsSlice = (set, get) => ({
 
   starBalance: 0,
   rewardLogs: [],
-  rewardRequests: [],   // ⭐ NEW — pending requests
+  rewardRequests: [],
+  rewardRequestHistory: [],
   rewardRequestError: null,
+  rewardRequestInFlight: null,
 
   watchRewardRequests: () => {
     const { familyGroupId, activeChild } = get();
     if (!familyGroupId || !activeChild) return () => {};
-    set({ rewardRequests: [], rewardRequestError: null });
+    set({
+      rewardRequests: [],
+      rewardRequestHistory: [],
+      rewardRequestError: null,
+    });
     const ref = collection(db, "familyGroups", familyGroupId, "children", activeChild, "rewardRequests");
-    return onSnapshot(ref, snapshot => {
+    const historyRef = collection(db, "familyGroups", familyGroupId, "children", activeChild, "rewardRequestHistory");
+    const stopRequests = onSnapshot(ref, snapshot => {
       set({ rewardRequests: snapshot.docs.map(item => ({ ...item.data(), id: item.id })), rewardRequestError: null });
     }, error => {
       console.error("Could not load reward requests:", error.code);
       set({ rewardRequestError: "Could not load reward requests. Please try again later." });
     });
+    const stopHistory = onSnapshot(historyRef, snapshot => {
+      set({
+        rewardRequestHistory: snapshot.docs
+          .map(item => ({ ...item.data(), id: item.id }))
+          .sort((a, b) => Number(b.reviewedAt || 0) - Number(a.reviewedAt || 0))
+      });
+    }, error => {
+      console.error("Could not load reward request history:", error.code);
+    });
+    return () => {
+      stopRequests();
+      stopHistory();
+    };
   },
 
   // ⭐ Normalize reward
@@ -86,13 +111,24 @@ export const createRewardsSlice = (set, get) => ({
   // ⭐ REQUEST REWARD (viewer/editor)
   // ---------------------------------------------------------
   requestReward: async (rewardId, options = {}) => {
-    const { rewards, familyGroupId, activeChild } = get();
+    const { rewards, familyGroupId, activeChild, children, starBalance, rewardRequests } = get();
     const user = get().user;
     const deviceId = get().deviceId;
+    const child = children?.find(item => item.id === activeChild);
+
+    if (get().rewardRequestInFlight === rewardId) {
+      set({ rewardRequestError: "This request is already being confirmed." });
+      return false;
+    }
 
     const reward = rewards.find(r => r.id === rewardId);
     if (!reward || !familyGroupId || !activeChild) {
       set({ rewardRequestError: "Could not send this reward request." });
+      return false;
+    }
+
+    if (child?.allowRewardRequests === false) {
+      set({ rewardRequestError: "Reward requests are currently paused by your parent." });
       return false;
     }
 
@@ -104,8 +140,32 @@ export const createRewardsSlice = (set, get) => ({
       cost = Math.ceil((amount * Number(reward.cost)) / unit);
     }
 
+    if (!Number.isFinite(Number(cost)) || Number(cost) <= 0) {
+      set({ rewardRequestError: "This reward has an invalid Star cost." });
+      return false;
+    }
+
+    if (rewardRequests.some(request =>
+      request.rewardId === rewardId || request.id === rewardId
+    )) {
+      set({ rewardRequestError: "This reward is already waiting for parent approval." });
+      return false;
+    }
+
+    const reservedStars = rewardRequests.reduce(
+      (total, request) => total + Math.max(0, Number(request.cost) || 0),
+      0
+    );
+    const availableStars = Math.max(0, Number(starBalance) - reservedStars);
+    if (availableStars < cost) {
+      set({
+        rewardRequestError: `You need ${Math.ceil(cost - availableStars)} more Stars for this reward.`
+      });
+      return false;
+    }
+
     const newReq = {
-      id: rewardId,
+      rewardId,
       name: reward.name,
       category: reward.category,
       emoji: reward.emoji,
@@ -116,28 +176,87 @@ export const createRewardsSlice = (set, get) => ({
       requestedDeviceId: deviceId ?? null
     };
 
+    set({ rewardRequestInFlight: rewardId });
     try {
-      await setDoc(doc(db, "familyGroups", familyGroupId, "children", activeChild, "rewardRequests", rewardId), newReq);
+      await runTransaction(db, async transaction => {
+        const requestRef = doc(
+          db,
+          "familyGroups",
+          familyGroupId,
+          "children",
+          activeChild,
+          "rewardRequests",
+          rewardId
+        );
+        const existing = await transaction.get(requestRef);
+        if (existing.exists()) {
+          throw new Error("already-requested");
+        }
+        transaction.set(requestRef, newReq);
+      });
       set({ rewardRequestError: null });
       return true;
     } catch (error) {
+      if (error?.message === "already-requested") {
+        set({ rewardRequestError: "This reward is already waiting for parent approval." });
+        return false;
+      }
       console.error("Could not send reward request:", error.code);
       set({ rewardRequestError: "Could not send the reward request. Please try again." });
       return false;
+    } finally {
+      set({ rewardRequestInFlight: null });
     }
   },
 
   // ---------------------------------------------------------
   // ⭐ DENY REWARD REQUEST (owner only)
   // ---------------------------------------------------------
-  denyRewardRequest: async (rewardId) => {
+  denyRewardRequest: async (rewardId, reason = "") => {
     const { familyGroupId, activeChild } = get();
+    if (get().isViewer()) {
+      set({ rewardRequestError: "Only a parent or editor can decline requests." });
+      return false;
+    }
     if (!familyGroupId || !activeChild) {
       set({ rewardRequestError: "Could not remove the reward request." });
       return false;
     }
     try {
-      await deleteDoc(doc(db, "familyGroups", familyGroupId, "children", activeChild, "rewardRequests", rewardId));
+      await runTransaction(db, async transaction => {
+        const requestRef = doc(
+          db,
+          "familyGroups",
+          familyGroupId,
+          "children",
+          activeChild,
+          "rewardRequests",
+          rewardId
+        );
+        const existing = await transaction.get(requestRef);
+        if (!existing.exists()) throw new Error("request-missing");
+        const request = existing.data();
+        transaction.set(
+          doc(
+            db,
+            "familyGroups",
+            familyGroupId,
+            "children",
+            activeChild,
+            "rewardRequestHistory",
+            `${rewardId}-${nanoid()}`
+          ),
+          {
+            ...request,
+            status: "declined",
+            reason: String(reason).trim(),
+            reviewedAt: Date.now(),
+            reviewedBy: get().user?.email ?? "unknown",
+            reviewedDeviceId: get().deviceId ?? null,
+          }
+        );
+        transaction.delete(requestRef);
+      });
       set({ rewardRequestError: null });
       return true;
     } catch (error) {
@@ -162,7 +281,7 @@ export const createRewardsSlice = (set, get) => ({
     const user = get().user;
     const deviceId = get().deviceId;
     const childId = get().activeChild;
-    if (!childId) return { ok: false };
+    if (!childId || get().isViewer()) return { ok: false, error: "Only a parent or editor can approve rewards." };
 
     const reward = rewards.find(r => r.id === rewardId);
     if (!reward) return { ok: false };
@@ -179,8 +298,33 @@ export const createRewardsSlice = (set, get) => ({
       cost = Math.ceil((money * Number(reward.cost)) / unit);
     }
 
+    if (
+      options.expectedCost !== undefined &&
+      Number(options.expectedCost) !== Number(cost)
+    ) {
+      return {
+        ok: false,
+        error: "This reward request changed. Review it before approving."
+      };
+    }
+
     const current = Number(starBalance);
-    if (current < cost) return { ok: false, error: "Not enough stars" };
+    const currentRequest = rewardRequests.find(
+      (request) => request.rewardId === rewardId || request.id === rewardId
+    );
+    const reservedOtherStars = rewardRequests.reduce(
+      (total, request) =>
+        request === currentRequest
+          ? total
+          : total + Math.max(0, Number(request.cost) || 0),
+      0
+    );
+    if (current < cost + reservedOtherStars) {
+      return {
+        ok: false,
+        error: "There are not enough available Stars after pending requests."
+      };
+    }
 
     let accountId = null;
 
@@ -233,8 +377,42 @@ export const createRewardsSlice = (set, get) => ({
       rewardLogs: [newLog, ...get().rewardLogs],
       starBalance: newBalance
     });
-    if (rewardRequests.some(r => r.id === rewardId)) {
-      get().denyRewardRequest(rewardId);
+    const request = currentRequest;
+    if (request) {
+      runTransaction(db, async transaction => {
+        const requestRef = doc(
+          db,
+          "familyGroups",
+          get().familyGroupId,
+          "children",
+          childId,
+          "rewardRequests",
+          rewardId
+        );
+        transaction.set(
+          doc(
+            db,
+            "familyGroups",
+            get().familyGroupId,
+            "children",
+            childId,
+            "rewardRequestHistory",
+            `${rewardId}-${nanoid()}`
+          ),
+          {
+            ...request,
+            status: "approved",
+            reviewedAt: Date.now(),
+            reviewedBy: get().user?.email ?? "unknown",
+            reviewedDeviceId: get().deviceId ?? null,
+            transactionId: newLog.id,
+          }
+        );
+        transaction.delete(requestRef);
+      }).catch(error => {
+        console.error("Could not archive approved reward request:", error.code);
+        set({ rewardRequestError: "Reward redeemed, but its request history could not be confirmed." });
+      });
     }
 
     if (isPocketMoney) {
@@ -244,7 +422,15 @@ export const createRewardsSlice = (set, get) => ({
       get().saveToKV(childId);
     }
 
-    return { ok: true };
+    return { ok: true, logId: newLog.id };
+  },
+
+  getAvailableRewardStars: () => {
+    const reserved = get().rewardRequests.reduce(
+      (total, request) => total + Math.max(0, Number(request.cost) || 0),
+      0
+    );
+    return Math.max(0, Number(get().starBalance) - reserved);
   },
 
   // ---------------------------------------------------------

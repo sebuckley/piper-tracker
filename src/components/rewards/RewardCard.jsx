@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useAppStore } from "../../store/useAppStore";
-import QuestionMark from "../reusable/QuestionMark";
 import { currencySymbol } from "../../utils/currency";
 import { useAddedByName } from "../../utils/useAddedByName";
 import { resolveEmoji } from "../../utils/rewardEmojis";
@@ -12,7 +11,10 @@ export default function RewardCard({
   onRedeem,
   onRequest,
   onApprove,
-  onDeny
+  onDeny,
+  requestsAllowed = true,
+  availableStars = null,
+  requestInFlight = false,
 }) {
 
   const {
@@ -23,13 +25,15 @@ export default function RewardCard({
     redeemed,
     repeatable,
     date,
-    remainingStars,
     confirmedBy
   } = item;
 
   const isOwner = useAppStore(s => !s.isViewer());
   const starBalance = useAppStore(s => s.starBalance);
-  const requested = useAppStore(s => s.rewardRequests.some(request => request.id === item.id));
+  const requested = useAppStore(s => s.rewardRequests.some(
+    request => request.rewardId === item.id || request.id === item.id
+  ));
+  const spendableStars = availableStars ?? Number(starBalance);
   const resolveName = useAddedByName();
 
   const updateReward = useAppStore(s => s.updateReward);
@@ -387,20 +391,52 @@ export default function RewardCard({
               </button>
 
             ) : (
-              <button
-                className="btn"
-                disabled={requested}
-                style={{
-                  background: "#b300ff",
-                  color: "white",
-                  borderRadius: "10px",
-                  padding: "6px 14px",
-                  fontWeight: 600
-                }}
-                onClick={onRequest}
-              >
-                {requested ? "Requested" : "Request Redemption"}
-              </button>
+              <div className="text-end">
+                <button
+                  className="btn"
+                  disabled={
+                    requested ||
+                    requestInFlight ||
+                    !requestsAllowed ||
+                    spendableStars < Number(cost)
+                  }
+                  style={{
+                    background:
+                      requested ||
+                      requestInFlight ||
+                      !requestsAllowed ||
+                      spendableStars < Number(cost)
+                        ? "#dcdcdc"
+                        : "#b300ff",
+                    color:
+                      requested ||
+                      requestInFlight ||
+                      !requestsAllowed ||
+                      spendableStars < Number(cost)
+                        ? "#888"
+                        : "white",
+                    borderRadius: "10px",
+                    padding: "6px 14px",
+                    fontWeight: 600
+                  }}
+                  onClick={onRequest}
+                >
+                  {requested
+                    ? "Waiting for Parent Approval"
+                    : !requestsAllowed
+                    ? "Requests Paused"
+                    : spendableStars < Number(cost)
+                    ? "More Stars Needed"
+                    : requestInFlight
+                    ? "Requesting…"
+                    : "Request Reward"}
+                </button>
+                {!requested && requestsAllowed && spendableStars < Number(cost) && (
+                  <div className="small mt-1" style={{ color: "#cc0033" }}>
+                    {Math.ceil(Number(cost) - spendableStars)} more ⭐ needed
+                  </div>
+                )}
+              </div>
             )}
           </>
         )}
