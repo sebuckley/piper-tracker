@@ -4,6 +4,7 @@ import {
   moveProfileCrop,
   resizeProfileImage,
   validateProfileImage,
+  zoomProfileCrop,
 } from "../utils/profileImage";
 import useProfileImage from "../hooks/useProfileImage";
 
@@ -27,7 +28,9 @@ export default function ProfileImagePicker({
   const [x, setX] = useState(50);
   const [y, setY] = useState(50);
   const [imageAspect, setImageAspect] = useState(1);
+  const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
   const drag = useRef(null);
+  const cropViewport = useRef(null);
   const resolvedImageUrl = useProfileImage(imageUrl);
 
   useEffect(() => () => {
@@ -36,6 +39,17 @@ export default function ProfileImagePicker({
   useEffect(() => () => {
     if (cropUrl?.startsWith("blob:")) URL.revokeObjectURL(cropUrl);
   }, [cropUrl]);
+  useEffect(() => {
+    if (!pendingFile) return undefined;
+    const originalOverflow = document.body.style.overflow;
+    const originalOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = "hidden";
+    document.body.style.overscrollBehavior = "none";
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      document.body.style.overscrollBehavior = originalOverscroll;
+    };
+  }, [pendingFile]);
 
   const choose = (file) => {
     setError("");
@@ -50,6 +64,7 @@ export default function ProfileImagePicker({
     setX(50);
     setY(50);
     setImageAspect(1);
+    setImageSize({ width: 1, height: 1 });
   };
 
   const saveCrop = async () => {
@@ -70,8 +85,9 @@ export default function ProfileImagePicker({
   };
 
   const startDrag = (event) => {
+    if (!event.isPrimary || event.button > 0) return;
     event.preventDefault();
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       pointerId: event.pointerId,
       pointerX: event.clientX,
@@ -84,14 +100,37 @@ export default function ProfileImagePicker({
   const moveDrag = (event) => {
     if (!drag.current || drag.current.pointerId !== event.pointerId) return;
     event.preventDefault();
-    const bounds = event.currentTarget.getBoundingClientRect();
+    const width = event.currentTarget.clientWidth || cropViewport.current?.clientWidth;
+    const height = event.currentTarget.clientHeight || cropViewport.current?.clientHeight;
+    if (!width || !height) return;
     const frame = getProfileCropFrame(imageAspect, 1, zoom);
     const next = moveProfileCrop(
       { x: drag.current.startX, y: drag.current.startY },
-      ((event.clientX - drag.current.pointerX) / bounds.width) * 100,
-      ((event.clientY - drag.current.pointerY) / bounds.height) * 100,
+      ((event.clientX - drag.current.pointerX) / width) * 100,
+      ((event.clientY - drag.current.pointerY) / height) * 100,
       frame
     );
+    setX(next.x);
+    setY(next.y);
+  };
+
+  const endDrag = (event) => {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    drag.current = null;
+  };
+
+  const changeZoom = (nextZoom) => {
+    drag.current = null;
+    const next = zoomProfileCrop(
+      { x, y, zoom },
+      nextZoom,
+      imageSize.width,
+      imageSize.height
+    );
+    setZoom(next.zoom);
     setX(next.x);
     setY(next.y);
   };
@@ -183,17 +222,31 @@ export default function ProfileImagePicker({
             alignItems: "center",
             justifyContent: "center",
             padding: 16,
+            overflow: "hidden",
           }}
         >
-          <div style={{ width: "100%", maxWidth: 520, background: "#fff", borderRadius: 18, padding: 20 }}>
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 520,
+              maxHeight: "calc(100dvh - 32px)",
+              overflowY: "auto",
+              overscrollBehavior: "contain",
+              background: "#fff",
+              borderRadius: 18,
+              padding: 20,
+            }}
+          >
             <h3 className="h5 mb-3">Choose the crop</h3>
             <div
+              ref={cropViewport}
               onPointerDown={startDrag}
               onPointerMove={moveDrag}
-              onPointerUp={() => { drag.current = null; }}
-              onPointerCancel={() => { drag.current = null; }}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+              onLostPointerCapture={() => { drag.current = null; }}
               style={{
-                width: "min(100%, 420px)",
+                width: "min(100%, 420px, calc(100dvh - 245px))",
                 aspectRatio: "1 / 1",
                 margin: "0 auto 18px",
                 overflow: "hidden",
@@ -203,6 +256,9 @@ export default function ProfileImagePicker({
                 cursor: "grab",
                 touchAction: "none",
                 userSelect: "none",
+                WebkitUserSelect: "none",
+                WebkitTouchCallout: "none",
+                overscrollBehavior: "contain",
               }}
             >
               <img
@@ -213,6 +269,7 @@ export default function ProfileImagePicker({
                   const { naturalWidth, naturalHeight } = event.currentTarget;
                   if (naturalWidth && naturalHeight) {
                     setImageAspect(naturalWidth / naturalHeight);
+                    setImageSize({ width: naturalWidth, height: naturalHeight });
                   }
                 }}
                 style={{
@@ -275,7 +332,7 @@ export default function ProfileImagePicker({
               step="0.05"
               value={zoom}
               className="form-range"
-              onChange={(event) => setZoom(Number(event.target.value))}
+              onChange={(event) => changeZoom(Number(event.target.value))}
             />
             <div className="d-flex justify-content-end gap-2 mt-3">
               <button

@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import {
   MAX_PROFILE_IMAGE_BYTES,
   getProfileCropFrame,
+  getProfileCropSourceRect,
   moveProfileCrop,
   validateProfileImage,
+  zoomProfileCrop,
 } from "../src/utils/profileImage.js";
 
 test("profile sources may be larger than the final upload limit", () => {
@@ -43,4 +45,66 @@ test("profile crop cannot move an axis that has no image overflow", () => {
   const next = moveProfileCrop({ x: 50, y: 50 }, 10, 10, frame);
   assert.ok(next.x < 50);
   assert.equal(next.y, 50);
+});
+
+test("profile crop export geometry covers landscape, portrait and zoom boundaries", () => {
+  assert.deepEqual(
+    getProfileCropSourceRect(1200, 900, { x: 0, y: 100, zoom: 1 }),
+    { sourceX: 0, sourceY: 0, sourceSide: 900 }
+  );
+  assert.deepEqual(
+    getProfileCropSourceRect(900, 1200, { x: 100, y: 100, zoom: 2 }),
+    { sourceX: 450, sourceY: 750, sourceSide: 450 }
+  );
+  const square = getProfileCropSourceRect(
+    1000,
+    1000,
+    { x: 25, y: 75, zoom: 3 }
+  );
+  assert.ok(Math.abs(square.sourceX - 1000 / 3 / 2) < 0.000001);
+  assert.ok(Math.abs(square.sourceY - 500) < 0.000001);
+  assert.ok(Math.abs(square.sourceSide - 1000 / 3) < 0.000001);
+});
+
+test("zoom preserves the visible crop centre", () => {
+  const before = getProfileCropSourceRect(
+    1200,
+    900,
+    { x: 25, y: 75, zoom: 1 }
+  );
+  const next = zoomProfileCrop(
+    { x: 25, y: 75, zoom: 1 },
+    3,
+    1200,
+    900
+  );
+  const after = getProfileCropSourceRect(1200, 900, next);
+  assert.ok(
+    Math.abs(
+      (before.sourceX + before.sourceSide / 2) -
+      (after.sourceX + after.sourceSide / 2)
+    ) < 0.000001
+  );
+  assert.ok(
+    Math.abs(
+      (before.sourceY + before.sourceSide / 2) -
+      (after.sourceY + after.sourceSide / 2)
+    ) < 0.000001
+  );
+});
+
+test("preview frame offsets and exported source rectangle describe the same crop", () => {
+  const imageWidth = 1600;
+  const imageHeight = 900;
+  const crop = { x: 80, y: 20, zoom: 2 };
+  const frame = getProfileCropFrame(imageWidth, imageHeight, crop.zoom);
+  const source = getProfileCropSourceRect(imageWidth, imageHeight, crop);
+  const previewLeft = (frame.width - 100) * crop.x / 100;
+  const previewTop = (frame.height - 100) * crop.y / 100;
+  assert.ok(
+    Math.abs(previewLeft - (source.sourceX / source.sourceSide) * 100) < 0.000001
+  );
+  assert.ok(
+    Math.abs(previewTop - (source.sourceY / source.sourceSide) * 100) < 0.000001
+  );
 });

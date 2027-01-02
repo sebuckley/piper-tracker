@@ -6,6 +6,11 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+function cropValue(value, fallback) {
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? clamp(numeric, 0, 100) : fallback;
+}
+
 export function validateProfileImage(file) {
   if (!file) return "Choose an image.";
   if (!TYPES.has(file.type)) return "Choose a PNG, JPEG or WebP image.";
@@ -22,6 +27,61 @@ export function getProfileCropFrame(imageWidth, imageHeight, zoom = 1) {
   return {
     width: Math.max(1, aspect) * safeZoom * 100,
     height: Math.max(1, 1 / aspect) * safeZoom * 100,
+  };
+}
+
+export function getProfileCropSourceRect(
+  imageWidth,
+  imageHeight,
+  crop = { x: 50, y: 50, zoom: 1 }
+) {
+  const width = Math.max(0, Number(imageWidth) || 0);
+  const height = Math.max(0, Number(imageHeight) || 0);
+  const zoom = clamp(Number(crop.zoom) || 1, 1, 3);
+  const side = Math.min(width, height) / zoom;
+  const maxX = Math.max(0, width - side);
+  const maxY = Math.max(0, height - side);
+  const xPercent = cropValue(crop.x, 50);
+  const yPercent = cropValue(crop.y, 50);
+  return {
+    sourceX: maxX * xPercent / 100,
+    sourceY: maxY * yPercent / 100,
+    sourceSide: side,
+  };
+}
+
+export function zoomProfileCrop(
+  crop,
+  nextZoom,
+  imageWidth,
+  imageHeight
+) {
+  const currentZoom = clamp(Number(crop.zoom) || 1, 1, 3);
+  const zoom = clamp(Number(nextZoom) || 1, 1, 3);
+  const width = Math.max(0, Number(imageWidth) || 0);
+  const height = Math.max(0, Number(imageHeight) || 0);
+  const current = getProfileCropSourceRect(
+    width,
+    height,
+    { ...crop, zoom: currentZoom }
+  );
+  const next = getProfileCropSourceRect(
+    width,
+    height,
+    { x: 50, y: 50, zoom }
+  );
+  const nextMaxX = Math.max(0, width - next.sourceSide);
+  const nextMaxY = Math.max(0, height - next.sourceSide);
+  const centreX = current.sourceX + current.sourceSide / 2;
+  const centreY = current.sourceY + current.sourceSide / 2;
+  return {
+    zoom,
+    x: nextMaxX
+      ? clamp(((centreX - next.sourceSide / 2) / nextMaxX) * 100, 0, 100)
+      : cropValue(crop.x, 50),
+    y: nextMaxY
+      ? clamp(((centreY - next.sourceSide / 2) / nextMaxY) * 100, 0, 100)
+      : cropValue(crop.y, 50),
   };
 }
 
@@ -48,13 +108,11 @@ export async function resizeProfileImage(file, crop = { x: 50, y: 50, zoom: 1 })
   canvas.height = side;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser cannot prepare profile images.");
-  const minSourceSide = Math.min(bitmap.width, bitmap.height);
-  const zoom = Math.max(1, Math.min(3, Number(crop.zoom) || 1));
-  const sourceSide = minSourceSide / zoom;
-  const maxX = bitmap.width - sourceSide;
-  const maxY = bitmap.height - sourceSide;
-  const sourceX = maxX * Math.max(0, Math.min(100, Number(crop.x) || 0)) / 100;
-  const sourceY = maxY * Math.max(0, Math.min(100, Number(crop.y) || 0)) / 100;
+  const { sourceX, sourceY, sourceSide } = getProfileCropSourceRect(
+    bitmap.width,
+    bitmap.height,
+    crop
+  );
   context.drawImage(bitmap, sourceX, sourceY, sourceSide, sourceSide, 0, 0, side, side);
   bitmap.close();
   let blob = await new Promise((resolve) =>
