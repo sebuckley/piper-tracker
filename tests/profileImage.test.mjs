@@ -2,9 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_PROFILE_IMAGE_BYTES,
+  createProfileCropGesture,
   getProfileCropFrame,
   getProfileCropSourceRect,
   moveProfileCrop,
+  pinchProfileCrop,
+  resetProfileCrop,
   validateProfileImage,
   zoomProfileCrop,
 } from "../src/utils/profileImage.js";
@@ -107,4 +110,75 @@ test("preview frame offsets and exported source rectangle describe the same crop
   assert.ok(
     Math.abs(previewTop - (source.sourceY / source.sourceSide) * 100) < 0.000001
   );
+});
+
+test("pinch gestures zoom in and out while preserving the crop boundaries", () => {
+  const pointers = new Map([
+    [1, { x: 100, y: 150 }],
+    [2, { x: 200, y: 150 }],
+  ]);
+  const gesture = createProfileCropGesture(pointers, resetProfileCrop());
+  pointers.set(1, { x: 50, y: 150 });
+  pointers.set(2, { x: 250, y: 150 });
+  const zoomedIn = pinchProfileCrop(gesture, pointers, 1200, 900, 300, 300);
+  assert.equal(zoomedIn.zoom, 2);
+
+  const zoomOutGesture = createProfileCropGesture(pointers, zoomedIn);
+  pointers.set(1, { x: 125, y: 150 });
+  pointers.set(2, { x: 175, y: 150 });
+  const zoomedOut = pinchProfileCrop(
+    zoomOutGesture,
+    pointers,
+    1200,
+    900,
+    300,
+    300
+  );
+  assert.equal(zoomedOut.zoom, 1);
+});
+
+test("pinch zoom clamps to the existing zoom limits", () => {
+  const pointers = new Map([
+    [1, { x: 100, y: 100 }],
+    [2, { x: 110, y: 100 }],
+  ]);
+  const maximumGesture = createProfileCropGesture(
+    pointers,
+    { x: 50, y: 50, zoom: 3 }
+  );
+  pointers.set(2, { x: 300, y: 100 });
+  assert.equal(
+    pinchProfileCrop(maximumGesture, pointers, 900, 1200, 300, 300).zoom,
+    3
+  );
+
+  const minimumGesture = createProfileCropGesture(
+    pointers,
+    { x: 50, y: 50, zoom: 1 }
+  );
+  pointers.set(2, { x: 101, y: 100 });
+  assert.equal(
+    pinchProfileCrop(minimumGesture, pointers, 900, 1200, 300, 300).zoom,
+    1
+  );
+});
+
+test("crop gesture transitions from pinch to drag after pointer cancellation", () => {
+  const crop = { x: 30, y: 70, zoom: 2 };
+  const pointers = new Map([
+    [1, { x: 100, y: 100 }],
+    [2, { x: 200, y: 100 }],
+  ]);
+  assert.equal(createProfileCropGesture(pointers, crop).type, "pinch");
+  pointers.delete(2);
+  const gesture = createProfileCropGesture(pointers, crop);
+  assert.equal(gesture.type, "drag");
+  assert.equal(gesture.pointerId, 1);
+  assert.deepEqual(gesture.crop, crop);
+  pointers.delete(1);
+  assert.equal(createProfileCropGesture(pointers, crop), null);
+});
+
+test("reset crop returns centred minimum zoom without changing control mode", () => {
+  assert.deepEqual(resetProfileCrop(), { x: 50, y: 50, zoom: 1 });
 });

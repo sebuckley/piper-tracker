@@ -1,7 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  createProfileCropGesture,
   getProfileCropFrame,
   moveProfileCrop,
+  pinchProfileCrop,
+  resetProfileCrop,
   resizeProfileImage,
   validateProfileImage,
   zoomProfileCrop,
@@ -29,7 +32,10 @@ export default function ProfileImagePicker({
   const [y, setY] = useState(50);
   const [imageAspect, setImageAspect] = useState(1);
   const [imageSize, setImageSize] = useState({ width: 1, height: 1 });
-  const drag = useRef(null);
+  const [controlMode, setControlMode] = useState("touch");
+  const pointers = useRef(new Map());
+  const gesture = useRef(null);
+  const crop = useRef(resetProfileCrop());
   const cropViewport = useRef(null);
   const resolvedImageUrl = useProfileImage(imageUrl);
 
@@ -51,6 +57,13 @@ export default function ProfileImagePicker({
     };
   }, [pendingFile]);
 
+  const applyCrop = (next) => {
+    crop.current = next;
+    setX(next.x);
+    setY(next.y);
+    setZoom(next.zoom);
+  };
+
   const choose = (file) => {
     setError("");
     const validation = validateProfileImage(file);
@@ -60,9 +73,9 @@ export default function ProfileImagePicker({
     }
     setPendingFile(file);
     setCropUrl(URL.createObjectURL(file));
-    setZoom(1);
-    setX(50);
-    setY(50);
+    applyCrop(resetProfileCrop());
+    pointers.current.clear();
+    gesture.current = null;
     setImageAspect(1);
     setImageSize({ width: 1, height: 1 });
   };
@@ -85,54 +98,71 @@ export default function ProfileImagePicker({
   };
 
   const startDrag = (event) => {
-    if (!event.isPrimary || event.button > 0) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = {
-      pointerId: event.pointerId,
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      startX: x,
-      startY: y,
-    };
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    gesture.current = createProfileCropGesture(pointers.current, crop.current);
   };
 
   const moveDrag = (event) => {
-    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    if (!pointers.current.has(event.pointerId)) return;
     event.preventDefault();
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const width = event.currentTarget.clientWidth || cropViewport.current?.clientWidth;
     const height = event.currentTarget.clientHeight || cropViewport.current?.clientHeight;
     if (!width || !height) return;
-    const frame = getProfileCropFrame(imageAspect, 1, zoom);
-    const next = moveProfileCrop(
-      { x: drag.current.startX, y: drag.current.startY },
-      ((event.clientX - drag.current.pointerX) / width) * 100,
-      ((event.clientY - drag.current.pointerY) / height) * 100,
-      frame
-    );
-    setX(next.x);
-    setY(next.y);
+    if (gesture.current?.type === "pinch") {
+      applyCrop(pinchProfileCrop(
+        gesture.current,
+        pointers.current,
+        imageSize.width,
+        imageSize.height,
+        width,
+        height
+      ));
+      return;
+    }
+    if (gesture.current?.type === "drag") {
+      const next = moveProfileCrop(
+        gesture.current.crop,
+        ((event.clientX - gesture.current.pointerX) / width) * 100,
+        ((event.clientY - gesture.current.pointerY) / height) * 100,
+        getProfileCropFrame(imageAspect, 1, gesture.current.crop.zoom)
+      );
+      applyCrop({ ...gesture.current.crop, ...next });
+    }
   };
 
   const endDrag = (event) => {
-    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    if (!pointers.current.has(event.pointerId)) return;
+    pointers.current.delete(event.pointerId);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
-    drag.current = null;
+    gesture.current = createProfileCropGesture(pointers.current, crop.current);
   };
 
   const changeZoom = (nextZoom) => {
-    drag.current = null;
+    pointers.current.clear();
+    gesture.current = null;
     const next = zoomProfileCrop(
-      { x, y, zoom },
+      crop.current,
       nextZoom,
       imageSize.width,
       imageSize.height
     );
-    setZoom(next.zoom);
-    setX(next.x);
-    setY(next.y);
+    applyCrop(next);
+  };
+
+  const nudgeCrop = (deltaX, deltaY) => {
+    const next = moveProfileCrop(
+      crop.current,
+      deltaX,
+      deltaY,
+      getProfileCropFrame(imageAspect, 1, crop.current.zoom)
+    );
+    applyCrop({ ...crop.current, ...next });
   };
 
   const cropFrame = getProfileCropFrame(imageAspect, 1, zoom);
@@ -244,7 +274,7 @@ export default function ProfileImagePicker({
               onPointerMove={moveDrag}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
-              onLostPointerCapture={() => { drag.current = null; }}
+              onLostPointerCapture={endDrag}
               style={{
                 width: "min(100%, 420px, calc(100dvh - 245px))",
                 aspectRatio: "1 / 1",
@@ -320,20 +350,75 @@ export default function ProfileImagePicker({
                   whiteSpace: "nowrap",
                 }}
               >
-                Drag image to reposition
+                Drag or pinch to reposition
               </div>
             </div>
-            <label className="form-label small fw-semibold" htmlFor={`${inputId}-zoom`}>Zoom</label>
-            <input
-              id={`${inputId}-zoom`}
-              type="range"
-              min="1"
-              max="3"
-              step="0.05"
-              value={zoom}
-              className="form-range"
-              onChange={(event) => changeZoom(Number(event.target.value))}
-            />
+            <div className="d-flex justify-content-center gap-2 mb-3" role="group" aria-label="Crop control mode">
+              {["touch", "buttons"].map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`btn btn-sm ${controlMode === mode ? "btn-primary" : "app-btn-secondary"}`}
+                  aria-pressed={controlMode === mode}
+                  onClick={() => setControlMode(mode)}
+                >
+                  {mode === "touch" ? "Touch controls" : "Button controls"}
+                </button>
+              ))}
+            </div>
+            {controlMode === "touch" ? (
+              <div className="d-flex justify-content-center align-items-center gap-3">
+                <button
+                  type="button"
+                  className="btn app-btn-secondary"
+                  aria-label="Zoom out"
+                  disabled={zoom <= 1}
+                  onClick={() => changeZoom(zoom - 0.2)}
+                  style={{ minWidth: 44, minHeight: 44 }}
+                >
+                  <i className="bi bi-dash-lg" aria-hidden="true" />
+                </button>
+                <span className="small text-muted" aria-live="polite">
+                  {Math.round(zoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  className="btn app-btn-secondary"
+                  aria-label="Zoom in"
+                  disabled={zoom >= 3}
+                  onClick={() => changeZoom(zoom + 0.2)}
+                  style={{ minWidth: 44, minHeight: 44 }}
+                >
+                  <i className="bi bi-plus-lg" aria-hidden="true" />
+                </button>
+              </div>
+            ) : (
+              <div className="d-flex flex-column align-items-center gap-2" aria-label="Crop button controls">
+                <button type="button" className="btn app-btn-secondary" aria-label="Move image up" onClick={() => nudgeCrop(0, -5)} style={{ minWidth: 44, minHeight: 44 }}>
+                  <i className="bi bi-arrow-up" aria-hidden="true" />
+                </button>
+                <div className="d-flex gap-2 align-items-center">
+                  <button type="button" className="btn app-btn-secondary" aria-label="Move image left" onClick={() => nudgeCrop(-5, 0)} style={{ minWidth: 44, minHeight: 44 }}>
+                    <i className="bi bi-arrow-left" aria-hidden="true" />
+                  </button>
+                  <button type="button" className="btn app-btn-secondary" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => changeZoom(zoom - 0.2)} style={{ minWidth: 44, minHeight: 44 }}>
+                    <i className="bi bi-dash-lg" aria-hidden="true" />
+                  </button>
+                  <button type="button" className="btn app-btn-secondary" aria-label="Zoom in" disabled={zoom >= 3} onClick={() => changeZoom(zoom + 0.2)} style={{ minWidth: 44, minHeight: 44 }}>
+                    <i className="bi bi-plus-lg" aria-hidden="true" />
+                  </button>
+                  <button type="button" className="btn app-btn-secondary" aria-label="Move image right" onClick={() => nudgeCrop(5, 0)} style={{ minWidth: 44, minHeight: 44 }}>
+                    <i className="bi bi-arrow-right" aria-hidden="true" />
+                  </button>
+                </div>
+                <button type="button" className="btn app-btn-secondary" aria-label="Move image down" onClick={() => nudgeCrop(0, 5)} style={{ minWidth: 44, minHeight: 44 }}>
+                  <i className="bi bi-arrow-down" aria-hidden="true" />
+                </button>
+                <button type="button" className="btn btn-sm btn-link mt-1" onClick={() => applyCrop(resetProfileCrop())}>
+                  Reset crop
+                </button>
+              </div>
+            )}
             <div className="d-flex justify-content-end gap-2 mt-3">
               <button
                 type="button"

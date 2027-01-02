@@ -98,6 +98,74 @@ export function moveProfileCrop(crop, deltaXPercent, deltaYPercent, frame) {
   };
 }
 
+export function resetProfileCrop() {
+  return { x: 50, y: 50, zoom: 1 };
+}
+
+function pointerPosition(pointer) {
+  return { x: Number(pointer.x) || 0, y: Number(pointer.y) || 0 };
+}
+
+export function createProfileCropGesture(pointers, crop) {
+  const entries = [...pointers.entries()].slice(0, 2);
+  if (entries.length >= 2) {
+    const [first, second] = entries;
+    const a = pointerPosition(first[1]);
+    const b = pointerPosition(second[1]);
+    return {
+      type: "pinch",
+      pointerIds: [first[0], second[0]],
+      startDistance: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+      startMidpoint: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      crop: { ...crop },
+    };
+  }
+  if (entries.length === 1) {
+    const [pointerId, pointer] = entries[0];
+    return {
+      type: "drag",
+      pointerId,
+      pointerX: Number(pointer.x) || 0,
+      pointerY: Number(pointer.y) || 0,
+      crop: { ...crop },
+    };
+  }
+  return null;
+}
+
+export function pinchProfileCrop(
+  gesture,
+  pointers,
+  imageWidth,
+  imageHeight,
+  viewportWidth,
+  viewportHeight
+) {
+  if (!gesture || gesture.type !== "pinch") return { ...gesture?.crop };
+  const first = pointers.get(gesture.pointerIds[0]);
+  const second = pointers.get(gesture.pointerIds[1]);
+  if (!first || !second) return { ...gesture.crop };
+  const a = pointerPosition(first);
+  const b = pointerPosition(second);
+  const distance = Math.hypot(b.x - a.x, b.y - a.y);
+  const midpoint = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const zoomed = zoomProfileCrop(
+    gesture.crop,
+    gesture.crop.zoom * distance / gesture.startDistance,
+    imageWidth,
+    imageHeight
+  );
+  const width = Math.max(1, Number(viewportWidth) || 1);
+  const height = Math.max(1, Number(viewportHeight) || 1);
+  const moved = moveProfileCrop(
+    zoomed,
+    ((midpoint.x - gesture.startMidpoint.x) / width) * 100,
+    ((midpoint.y - gesture.startMidpoint.y) / height) * 100,
+    getProfileCropFrame(imageWidth, imageHeight, zoomed.zoom)
+  );
+  return { ...zoomed, ...moved };
+}
+
 export async function resizeProfileImage(file, crop = { x: 50, y: 50, zoom: 1 }) {
   const error = validateProfileImage(file);
   if (error) throw new Error(error);
